@@ -1,0 +1,9 @@
+{
+  "name": "fath-aura-system",
+  "version": "2.0.0",
+  "description": "Fath Aura Management System (Vercel + Supabase)",
+  "private": true,
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0"
+  }
+}
