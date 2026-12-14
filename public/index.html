@@ -1390,7 +1390,7 @@
         </div>
 
         <!-- Chat Box -->
-        <div class="bg-white rounded-2xl border shadow-sm flex flex-col h-[62vh] min-h-[380px] overflow-hidden">
+        <div class="bg-white rounded-2xl border shadow-sm flex flex-col h-[72vh] md:h-[calc(100vh-185px)] min-h-[420px] overflow-hidden">
           <div id="aiChatBox" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/60 text-xs sm:text-sm">
             <div class="flex items-start gap-2.5">
               <div class="w-8 h-8 rounded-full bg-slate-900 text-amber-400 flex items-center justify-center flex-shrink-0">
@@ -1402,7 +1402,7 @@
             </div>
           </div>
 
-          <form onsubmit="sendAiPrompt(event)" class="p-3 bg-white border-t flex items-center gap-2">
+          <form onsubmit="sendAiPrompt(event)" class="p-3 bg-white border-t flex items-center gap-2 md:pr-24">
             <input type="text" id="aiPromptInput" placeholder="Tanya apa saja, misal: 'Varian apa yang stoknya menipis?' atau 'Buatkan skrip live TikTok'..." class="flex-1 border rounded-xl px-3.5 py-2.5 text-xs sm:text-sm focus:ring-2 focus:ring-amber-500 outline-none" required>
             <button type="submit" id="btnSendAi" class="bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 flex-shrink-0">
               <i class="fa-solid fa-paper-plane"></i> <span class="hidden sm:inline">Kirim</span>

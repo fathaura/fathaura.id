@@ -209,23 +209,28 @@ module.exports = async function handler(req, res) {
       const endpoint = isGroq
         ? 'https://api.groq.com/openai/v1/chat/completions'
         : 'https://openrouter.ai/api/v1/chat/completions';
-      const model = isGroq ? 'llama-3.3-70b-versatile' : 'meta-llama/llama-3.3-70b-instruct:free';
+      const candidateModels = isGroq
+        ? ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant']
+        : ['meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-3-27b-it:free'];
       const messages = [
         { role: 'system', content: systemContext },
         ...history.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: String(m.text || '') })),
         { role: 'user', content: prompt }
       ];
-      const oaRes = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`
-        },
-        body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 1024 })
-      });
-      const oaJson = await oaRes.json();
-      replyText = oaJson?.choices?.[0]?.message?.content || '';
-      if (!replyText) providerErr = oaJson?.error?.message || 'Tidak ada respons';
+      for (const model of candidateModels) {
+        const oaRes = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 1024 })
+        });
+        const oaJson = await oaRes.json();
+        replyText = oaJson?.choices?.[0]?.message?.content || '';
+        if (replyText) break;
+        providerErr = oaJson?.error?.message || 'Tidak ada respons';
+      }
     } else {
       const contents = history.map(m => ({
         role: m.role === 'model' ? 'model' : 'user',
