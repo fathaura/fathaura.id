@@ -201,37 +201,65 @@ module.exports = async function handler(req, res) {
       `\nDaftar Produk:\n${prodLines || '(belum ada produk)'}`;
 
     const history = Array.isArray(body.history) ? body.history.slice(-6) : [];
-    const contents = history.map(m => ({
-      role: m.role === 'model' ? 'model' : 'user',
-      parts: [{ text: String(m.text || '') }]
-    }));
-    contents.push({ role: 'user', parts: [{ text: prompt }] });
+    let replyText = '';
+    let providerErr = '';
 
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
+    if (apiKey.startsWith('gsk_') || apiKey.startsWith('sk-or-')) {
+      const isGroq = apiKey.startsWith('gsk_');
+      const endpoint = isGroq
+        ? 'https://api.groq.com/openai/v1/chat/completions'
+        : 'https://openrouter.ai/api/v1/chat/completions';
+      const model = isGroq ? 'llama-3.3-70b-versatile' : 'meta-llama/llama-3.3-70b-instruct:free';
+      const messages = [
+        { role: 'system', content: systemContext },
+        ...history.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: String(m.text || '') })),
+        { role: 'user', content: prompt }
+      ];
+      const oaRes = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: systemContext }] },
-          contents,
-          generationConfig: { temperature: 0.7, maxOutputTokens: 1024 }
-        })
-      }
-    );
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 1024 })
+      });
+      const oaJson = await oaRes.json();
+      replyText = oaJson?.choices?.[0]?.message?.content || '';
+      if (!replyText) providerErr = oaJson?.error?.message || 'Tidak ada respons';
+    } else {
+      const contents = history.map(m => ({
+        role: m.role === 'model' ? 'model' : 'user',
+        parts: [{ text: String(m.text || '') }]
+      }));
+      contents.push({ role: 'user', parts: [{ text: prompt }] });
 
-    const json = await geminiRes.json();
-    const replyText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const geminiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemContext }] },
+            contents,
+            generationConfig: { temperature: 0.7, maxOutputTokens: 1024 }
+          })
+        }
+      );
+      const json = await geminiRes.json();
+      replyText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (!replyText) providerErr = json?.error?.message || 'Tidak ada respons';
+    }
+
     if (!replyText) {
       const fallback = buildLocalFallbackReply(prompt, snap, includeFinance);
       return res.status(200).json({
         success: true,
         mode: 'local_fallback',
-        reply: fallback + `\n\n*(Catatan Gemini API: ${json?.error?.message || 'Tidak ada respons'})*`
+        reply: fallback + `\n\n*(Catatan AI API: ${providerErr})*`
       });
     }
 
-    return res.status(200).json({ success: true, mode: 'gemini', reply: replyText });
+    return res.status(200).json({ success: true, mode: 'ai', reply: replyText });
   } catch (err) {
     console.error('AI Assistant error:', err);
     return res.status(200).json({ success: false, message: err.message });
