@@ -4685,7 +4685,7 @@
       if (btn) btn.disabled = true;
 
       try {
-        const includeFinance = !(currentUser && currentUser.role === 'Admin Inventory');
+        const includeFinance = true;
         const res = await google.script.run.askAiAssistant(prompt, aiChatHistory, includeFinance);
         const ldEl = document.getElementById(loadingId);
         if (ldEl) ldEl.remove();
