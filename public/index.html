@@ -1387,6 +1387,9 @@
           <button type="button" onclick="askAiQuick('Buatkan pesan broadcast WhatsApp yang menarik untuk para agen/reseller agar mereka semangat restock minggu ini.')" class="bg-white hover:bg-amber-50 border border-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-xl shadow-sm transition">
             🤝 Draft Broadcast WA Agen
           </button>
+          <button type="button" onclick="promptGenerateAiImage()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm transition">
+            🎨 Generate Gambar Promo
+          </button>
         </div>
 
         <!-- Chat Box -->
@@ -4617,10 +4620,32 @@
     function formatAiMarkdown(text) {
       return String(text || '')
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/^###\s+(.+)$/gm, '<div class="font-bold text-slate-900 text-sm mt-2">$1</div>')
+        .replace(/^---$/gm, '<hr class="my-2 border-slate-200">')
         .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
         .replace(/\*(.+?)\*/g, '<i>$1</i>')
         .replace(/`([^`]+)`/g, '<code class="bg-slate-100 px-1 py-0.5 rounded text-rose-700 font-mono text-[11px]">$1</code>')
         .replace(/\n/g, '<br>');
+    }
+
+    function promptGenerateAiImage() {
+      const desc = prompt('Deskripsikan gambar promo yang ingin dibuat (contoh: "Botol parfum mewah kaca bening di atas batu marmer hitam dengan cahaya emas, background studio elegan"):');
+      if (!desc || !desc.trim()) return;
+      const cleanDesc = desc.trim();
+      appendAiBubble('user', `🎨 Generate Gambar: ${formatAiMarkdown(cleanDesc)}`);
+      const seed = Math.floor(Math.random() * 1000000);
+      const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanDesc + ', luxury perfume commercial photography, 8k, studio lighting')}?width=1024&height=1024&nologo=true&seed=${seed}`;
+      appendAiBubble('model', `
+        <div class="space-y-2">
+          <p class="font-bold text-slate-800">Hasil Generate Gambar Promo:</p>
+          <img src="${imgUrl}" alt="AI Generated Promo" class="rounded-xl border max-w-xs sm:max-w-sm shadow-sm bg-slate-100" loading="lazy">
+          <div>
+            <a href="${imgUrl}" target="_blank" download="fathaura-promo.png" class="inline-flex items-center gap-1.5 bg-slate-900 text-amber-400 text-xs font-bold px-3 py-1.5 rounded-lg">
+              <i class="fa-solid fa-download"></i> Buka / Download Gambar
+            </a>
+          </div>
+        </div>
+      `);
     }
 
     function appendAiBubble(role, htmlContent) {

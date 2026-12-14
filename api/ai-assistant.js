@@ -224,7 +224,7 @@ module.exports = async function handler(req, res) {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${apiKey}`
           },
-          body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 1024 })
+          body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 4096 })
         });
         const oaJson = await oaRes.json();
         replyText = oaJson?.choices?.[0]?.message?.content || '';
@@ -246,7 +246,7 @@ module.exports = async function handler(req, res) {
           body: JSON.stringify({
             system_instruction: { parts: [{ text: systemContext }] },
             contents,
-            generationConfig: { temperature: 0.7, maxOutputTokens: 1024 }
+            generationConfig: { temperature: 0.7, maxOutputTokens: 4096 }
           })
         }
       );
