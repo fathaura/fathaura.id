@@ -459,6 +459,11 @@
             </div>
 
             <div>
+              <label class="block text-xs font-semibold mb-1">Tanggal Transaksi / Terjual</label>
+              <input type="date" id="txDate" class="w-full border rounded-lg p-3 focus:ring-2 focus:ring-amber-500">
+            </div>
+
+            <div>
               <label class="block text-xs font-semibold mb-1">Keterangan / Catatan Transaksi</label>
               <input type="text" id="txKet" placeholder="Contoh: Order Shopee #123 / Titip stok ke Agen Budi..." class="w-full border rounded-lg p-3 focus:ring-2 focus:ring-amber-500">
             </div>
@@ -1666,6 +1671,8 @@
         selYear.appendChild(opt);
       }
       setDashPeriod('all', true);
+      const txDateInp = document.getElementById('txDate');
+      if (txDateInp && !txDateInp.value) txDateInp.value = document.getElementById('pickDay').value;
     }
 
     function setDashPeriod(period, skipRender) {
@@ -1836,12 +1843,54 @@
       renderCharts(pModal + pOmzet, pOmzet, pBersih, pPengeluaran, pSalesBySku);
     }
 
+    function formatShortChartLabel(key) {
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      if (/^\d{4}-\d{2}-\d{2}$/.test(key)) {
+        const [y, m, d] = key.split('-');
+        return `${Number(d)} ${months[Number(m) - 1] || m}`;
+      }
+      if (/^\d{4}-\d{2}$/.test(key)) {
+        const [y, m] = key.split('-');
+        return `${months[Number(m) - 1] || m} ${y}`;
+      }
+      return key;
+    }
+
     function renderSalesLineChart(salesTxs) {
       const ctx = document.getElementById('chartSalesLine').getContext('2d');
       if (chartSalesLineInstance) chartSalesLineInstance.destroy();
 
       const buckets = {};
       const skuSet = new Set(Object.keys(globalData.stokMap || {}));
+      const newBucket = () => ({ nominal: 0, totalPcs: 0, offlinePcs: 0, mktPcs: 0, bySku: {} });
+
+      if (activePeriod === 'mingguan') {
+        const wr = getIsoWeekRange(document.getElementById('pickWeek').value);
+        if (wr) {
+          const cur = new Date(wr.start + 'T00:00:00Z');
+          const end = new Date(wr.end + 'T00:00:00Z');
+          while (cur <= end) {
+            buckets[cur.toISOString().slice(0, 10)] = newBucket();
+            cur.setUTCDate(cur.getUTCDate() + 1);
+          }
+        }
+      } else if (activePeriod === 'bulanan') {
+        const ym = document.getElementById('pickMonth').value;
+        if (/^\d{4}-\d{2}$/.test(ym)) {
+          const [y, m] = ym.split('-').map(Number);
+          const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+          for (let d = 1; d <= daysInMonth; d++) {
+            buckets[`${ym}-${String(d).padStart(2, '0')}`] = newBucket();
+          }
+        }
+      } else if (activePeriod === 'tahunan') {
+        const y = document.getElementById('pickYear').value;
+        if (y) {
+          for (let m = 1; m <= 12; m++) {
+            buckets[`${y}-${String(m).padStart(2, '0')}`] = newBucket();
+          }
+        }
+      }
 
       salesTxs.forEach(t => {
         let key = t.date || '-';
@@ -1850,18 +1899,27 @@
         } else if (activePeriod === 'tahunan' || activePeriod === 'all') {
           key = t.month || t.date;
         }
-        if (!buckets[key]) buckets[key] = { nominal: 0, totalPcs: 0, bySku: {} };
+        if (!buckets[key]) buckets[key] = newBucket();
+        const qty = Number(t.qty || 0);
         buckets[key].nominal += Number(t.kotor || 0);
-        buckets[key].totalPcs += Number(t.qty || 0);
+        buckets[key].totalPcs += qty;
+        const ch = String(t.channel || '').trim();
+        const isOff = (t.jenis === 'Penjualan Agen') || !ch || ch === '-' || ch === 'Offline' || ch === 'Offline Store' || ch.startsWith('Agen:');
+        if (isOff) buckets[key].offlinePcs += qty;
+        else buckets[key].mktPcs += qty;
+
         if (t.sku && t.sku !== '-') {
           skuSet.add(t.sku);
-          buckets[key].bySku[t.sku] = (buckets[key].bySku[t.sku] || 0) + Number(t.qty || 0);
+          buckets[key].bySku[t.sku] = (buckets[key].bySku[t.sku] || 0) + qty;
         }
       });
 
-      const labels = Object.keys(buckets).sort();
-      const nominalData = labels.map(l => buckets[l].nominal);
-      const totalPcsData = labels.map(l => buckets[l].totalPcs);
+      const rawKeys = Object.keys(buckets).sort();
+      const labels = rawKeys.map(formatShortChartLabel);
+      const nominalData = rawKeys.map(l => buckets[l].nominal);
+      const totalPcsData = rawKeys.map(l => buckets[l].totalPcs);
+      const offlinePcsData = rawKeys.map(l => buckets[l].offlinePcs);
+      const mktPcsData = rawKeys.map(l => buckets[l].mktPcs);
 
       const datasets = [
         {
@@ -1871,7 +1929,9 @@
           borderColor: '#6366f1',
           backgroundColor: 'rgba(99, 102, 241, 0.12)',
           borderWidth: 2.5,
-          tension: 0.3,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          tension: 0.25,
           fill: true
         },
         {
@@ -1881,7 +1941,31 @@
           borderColor: '#10b981',
           backgroundColor: '#10b981',
           borderWidth: 2.5,
-          tension: 0.3
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          tension: 0.25
+        },
+        {
+          label: 'Offline & Agen (Pcs)',
+          data: offlinePcsData,
+          yAxisID: 'yPcs',
+          borderColor: '#64748b',
+          backgroundColor: '#64748b',
+          borderWidth: 2,
+          pointRadius: 3.5,
+          pointHoverRadius: 6,
+          tension: 0.25
+        },
+        {
+          label: 'Marketplace (Pcs)',
+          data: mktPcsData,
+          yAxisID: 'yPcs',
+          borderColor: '#f97316',
+          backgroundColor: '#f97316',
+          borderWidth: 2,
+          pointRadius: 3.5,
+          pointHoverRadius: 6,
+          tension: 0.25
         }
       ];
 
@@ -1892,13 +1976,15 @@
         cIdx++;
         datasets.push({
           label: (globalData.skuNameMap[sku] || sku) + ' (Pcs)',
-          data: labels.map(l => buckets[l].bySku[sku] || 0),
+          data: rawKeys.map(l => buckets[l].bySku[sku] || 0),
           yAxisID: 'yPcs',
           borderColor: col,
           backgroundColor: col,
           borderDash: [4, 4],
           borderWidth: 1.8,
-          tension: 0.3
+          pointRadius: 3,
+          pointHoverRadius: 5,
+          tension: 0.25
         });
       });
 
@@ -1909,6 +1995,18 @@
           responsive: true,
           maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: function(ctx) {
+                  const lbl = ctx.dataset.label || '';
+                  const v = ctx.parsed.y || 0;
+                  if (ctx.dataset.yAxisID === 'yRp') return `${lbl}: Rp ${Number(v).toLocaleString('id-ID')}`;
+                  return `${lbl}: ${v} pcs`;
+                }
+              }
+            }
+          },
           scales: {
             yRp: {
               type: 'linear',
@@ -2187,7 +2285,8 @@
         agentName: needsAgent ? document.getElementById('txAgent').value : '',
         qty: needsSku ? document.getElementById('txQty').value : '-',
         nominal: document.getElementById('txNominal').value,
-        keterangan: document.getElementById('txKet').value
+        keterangan: document.getElementById('txKet').value,
+        txDate: document.getElementById('txDate') ? document.getElementById('txDate').value : ''
       };
 
       google.script.run.withSuccessHandler(function(res) {
@@ -2675,21 +2774,15 @@
         merged.forEach(p => {
           const st = platStats[p] || { kotor: 0, admin: 0, bersih: 0, pcs: 0 };
           const pct = st.kotor > 0 ? ((st.admin / st.kotor) * 100).toFixed(2) : '0.00';
-          const feeFallback = (p === 'Offline') ? settings['FEE_Offline Store'] : undefined;
-          const feeVal = settings['FEE_' + p] !== undefined ? settings['FEE_' + p] : (feeFallback !== undefined ? feeFallback : 0);
           const card = document.createElement('div');
-          card.className = 'bg-slate-50 border rounded-lg p-3 text-xs space-y-1.5';
+          card.className = 'bg-slate-50 border rounded-lg p-3 text-xs space-y-1';
           card.innerHTML = `
             <div class="flex justify-between items-center">
               <span class="font-bold text-slate-800">${p}</span>
-              <span class="bg-rose-100 text-rose-700 px-2 py-0.5 rounded font-bold" title="Rata-rata potongan otomatis dari laporan">${pct}% (Laporan)</span>
+              <span class="bg-rose-100 text-rose-700 px-2 py-0.5 rounded font-bold" title="Dihitung otomatis dari data penjualan / laporan">${pct}%</span>
             </div>
             <div class="flex justify-between text-[11px] text-slate-500"><span>Nominal Potongan:</span><b class="text-rose-600">${formatRp(st.admin)}</b></div>
             <div class="flex justify-between text-[11px] text-slate-500"><span>Omzet Kotor / Bersih:</span><b>${formatRp(st.kotor)} / <span class="text-emerald-600">${formatRp(st.bersih)}</span></b></div>
-            <div class="pt-1.5 border-t border-slate-200 flex items-center justify-between gap-2">
-              <label class="text-[10px] text-slate-600 font-semibold">Potongan Manual (%):</label>
-              <input type="number" step="0.01" min="0" max="100" id="cfgFee_${p}" value="${feeVal}" class="w-20 border rounded px-2 py-1 text-xs text-right font-bold bg-white">
-            </div>
           `;
           detailBox.appendChild(card);
         });
@@ -2714,11 +2807,6 @@
 
       let allPlatforms = new Set([...dynamicPlatforms, ...Object.keys(globalData.adminByPlatform || {}).map(p => p === 'Offline Store' ? 'Offline' : p)]);
       allPlatforms.forEach(p => { if (p.startsWith('Agen:')) allPlatforms.delete(p); });
-
-      allPlatforms.forEach(p => {
-        const feeInp = document.getElementById(`cfgFee_${p}`);
-        if (feeInp) payload[`FEE_${p}`] = feeInp.value;
-      });
 
       for (let sku in globalData.stokMap) {
         allPlatforms.forEach(p => {
@@ -3560,19 +3648,61 @@
       return skus[0] || '-';
     }
 
+    function sumMatchedCols(row, candidates) {
+      const keys = Object.keys(row);
+      const matchedKeys = new Set();
+      candidates.forEach(c => {
+        const lc = c.toLowerCase();
+        keys.forEach(k => {
+          const kl = k.trim().toLowerCase();
+          if (kl === lc || kl.includes(lc)) matchedKeys.add(k);
+        });
+      });
+      let sum = 0;
+      matchedKeys.forEach(k => {
+        if (row[k] !== '' && row[k] !== null && row[k] !== undefined) {
+          sum += Math.abs(parseMoneyVal(row[k]));
+        }
+      });
+      return sum;
+    }
+
     function normalizeDateStr(raw) {
-      if (!raw) return new Date().toISOString().slice(0, 19).replace('T', ' ');
+      const wibToday = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+      if (raw === null || raw === undefined || raw === '') return wibToday;
+      if (raw instanceof Date && !isNaN(raw.getTime())) {
+        return new Date(raw.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+      }
       if (typeof raw === 'number') {
         const d = XLSX.SSF.parse_date_code(raw);
-        if (d) return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')} ${String(d.H).padStart(2, '0')}:${String(d.M).padStart(2, '0')}:00`;
+        if (d) return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')} ${String(d.H || 0).padStart(2, '0')}:${String(d.M || 0).padStart(2, '0')}:00`;
       }
       const s = String(raw).trim();
-      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 19).replace('T', ' ');
-      if (/^\d{2}\/\d{2}\/\d{4}/.test(s)) {
-        const p = s.split(/[\/\s:]/);
-        return `${p[2]}-${p[1]}-${p[0]} ${(p[3] || '00')}:${(p[4] || '00')}:00`;
+      if (!s) return wibToday;
+      // YYYY-MM-DD or YYYY/MM/DD
+      const mIso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+      if (mIso) {
+        return `${mIso[1]}-${mIso[2].padStart(2, '0')}-${mIso[3].padStart(2, '0')} ${(mIso[4] || '00').padStart(2, '0')}:${(mIso[5] || '00').padStart(2, '0')}:${(mIso[6] || '00').padStart(2, '0')}`;
       }
-      return new Date().toISOString().slice(0, 19).replace('T', ' ');
+      // DD-MM-YYYY or DD/MM/YYYY
+      const mDmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+      if (mDmy) {
+        let d = mDmy[1], m = mDmy[2], y = mDmy[3];
+        if (Number(m) > 12 && Number(d) <= 12) { const tmp = d; d = m; m = tmp; }
+        return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')} ${(mDmy[4] || '00').padStart(2, '0')}:${(mDmy[5] || '00').padStart(2, '0')}:${(mDmy[6] || '00').padStart(2, '0')}`;
+      }
+      // DD MMM YYYY (e.g. 14 Des 2026 / 14 Dec 2026)
+      const monMap = { jan:1, feb:2, mar:3, apr:4, mei:5, may:5, jun:6, jul:7, agu:8, aug:8, sep:9, okt:10, oct:10, nov:11, des:12, dec:12 };
+      const mTxt = s.match(/^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})/);
+      if (mTxt) {
+        const mon = monMap[mTxt[2].slice(0, 3).toLowerCase()];
+        if (mon) return `${mTxt[3]}-${String(mon).padStart(2, '0')}-${mTxt[1].padStart(2, '0')} 12:00:00`;
+      }
+      const parsed = new Date(s);
+      if (!isNaN(parsed.getTime())) {
+        return new Date(parsed.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+      }
+      return wibToday;
     }
 
     function handleImportFileSelect(e) {
@@ -3595,8 +3725,6 @@
 
     function buildImportPreview(jsonRows) {
       const platform = document.getElementById('impPlatform').value;
-      const feeFallback = (platform === 'Offline' && globalData && globalData.settings['FEE_Offline Store'] !== undefined) ? Number(globalData.settings['FEE_Offline Store']) : 0;
-      const feePct = (globalData && globalData.settings['FEE_' + platform] !== undefined) ? Number(globalData.settings['FEE_' + platform]) : feeFallback;
       const existingKets = new Set((globalData && globalData.transactions || []).map(t => String(t.ket || '')));
 
       parsedImportRows = [];
@@ -3614,23 +3742,29 @@
         const rawName = String(pickCol(row, ['Nama Produk', 'Product Name', 'Nama Variasi', 'Variation']) || rawSku || 'Produk').trim();
         const qty = Number(pickCol(row, ['Jumlah', 'Quantity', 'Qty'])) || 1;
 
-        let kotor = parseMoneyVal(pickCol(row, ['Total Harga Produk', 'Subtotal Produk', 'SKU Subtotal Before Discount', 'Order Amount', 'Total Pembayaran', 'Harga Awal']));
-        const netCol = parseMoneyVal(pickCol(row, ['Total Penghasilan', 'Dana Dilepaskan', 'Settlement Amount', 'Est. Order Settlement Amount', 'Penghasilan Bersih']));
-        const feeCol = parseMoneyVal(pickCol(row, ['Biaya Administrasi', 'Biaya Layanan', 'Total Biaya', 'Platform Commission', 'Transaction Fee', 'Service Fee', 'Biaya Komisi']));
+        let kotor = Math.abs(parseMoneyVal(pickCol(row, ['Total Harga Produk', 'Subtotal Produk', 'Harga Awal', 'SKU Subtotal Before Discount', 'Order Amount', 'Total Pembayaran', 'Total Penjualan', 'Harga Produk', 'Original Price'])));
+        const netCol = Math.abs(parseMoneyVal(pickCol(row, ['Total Penghasilan', 'Total Dana yang Dilepaskan', 'Jumlah Dana yang Dilepaskan', 'Dana Dilepaskan', 'Penghasilan Bersih', 'Settlement Amount', 'Est. Order Settlement Amount', 'Total Settlement Amount', 'Net Income', 'Penghasilan'])));
+        const feeSum = sumMatchedCols(row, ['Biaya Administrasi', 'Biaya Layanan', 'Biaya Transaksi', 'Biaya Komisi', 'Biaya Proses Pesanan', 'Total Biaya', 'Platform Commission', 'Transaction Fee', 'Service Fee', 'Commission Fee', 'Seller Voucher', 'Voucher Ditanggung Penjual']);
 
         if (kotor <= 0 && netCol <= 0) { skipped++; return; }
-        let admin = feeCol;
-        let bersih = netCol;
-        if (bersih > 0 && kotor > 0 && admin === 0) {
+        let admin = 0;
+        let bersih = 0;
+        if (netCol > 0 && kotor > 0) {
+          bersih = netCol;
           admin = Math.max(0, kotor - bersih);
-        } else if (bersih === 0 && kotor > 0) {
-          if (admin === 0 && feePct > 0) admin = Math.round(kotor * (feePct / 100));
-          bersih = kotor - admin;
-        } else if (kotor === 0 && bersih > 0) {
+        } else if (kotor > 0 && feeSum > 0) {
+          admin = feeSum;
+          bersih = Math.max(0, kotor - admin);
+        } else if (netCol > 0 && kotor === 0) {
+          admin = feeSum;
+          bersih = netCol;
           kotor = bersih + admin;
+        } else {
+          admin = 0;
+          bersih = kotor;
         }
 
-        const ts = normalizeDateStr(pickCol(row, ['Waktu Pesanan Dibuat', 'Order Created Time', 'Created Time', 'Tanggal']));
+        const ts = normalizeDateStr(pickCol(row, ['Waktu Pesanan Dibuat', 'Waktu Pembuatan Pesanan', 'Tanggal Pesanan', 'Tgl Pesanan', 'Order Created Time', 'Created Time', 'Created At', 'Waktu Pembayaran Dilakukan', 'Order Paid Time', 'Paid Time', 'Waktu Pesanan Selesai', 'Tanggal Transaksi', 'Order Date', 'Tanggal', 'Date']));
         const ket = `${platform} #${orderId}`;
         const isDup = Array.from(existingKets).some(k => k.includes('#' + orderId));
         if (isDup) skipped++;
@@ -3670,7 +3804,7 @@
         tr.className = r.isDup ? 'bg-slate-50 text-slate-400' : 'hover:bg-slate-50';
         tr.innerHTML = `
           <td class="p-2"><input type="checkbox" ${r.checked ? 'checked' : ''} onchange="toggleImportRow(${i}, this.checked)"></td>
-          <td class="p-2 font-mono text-[11px]">${r.timestamp}</td>
+          <td class="p-2"><input type="date" value="${String(r.timestamp).slice(0, 10)}" onchange="changeImportRowDate(${i}, this.value)" class="border rounded px-1.5 py-0.5 text-[11px] font-mono bg-white"></td>
           <td class="p-2 font-mono text-[11px]">${r.orderId}</td>
           <td class="p-2 max-w-[180px] truncate" title="${r.rawLabel}">${r.rawLabel}</td>
           <td class="p-2"><select onchange="changeImportRowSku(${i}, this.value)" class="border rounded px-1.5 py-1 text-xs bg-white">${skuOpts}</select></td>
@@ -3703,6 +3837,13 @@
       if (!r) return;
       r.sku = newSku;
       if (r.mapKey) saveSkuMapEntry(r.mapKey, newSku);
+    }
+
+    function changeImportRowDate(idx, newDate) {
+      const r = parsedImportRows[idx];
+      if (!r || !newDate) return;
+      const timePart = String(r.timestamp || '').slice(11) || '12:00:00';
+      r.timestamp = `${newDate} ${timePart}`;
     }
 
     function executeMarketplaceImport() {

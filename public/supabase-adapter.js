@@ -497,8 +497,13 @@
         sku = '-';
       }
 
+      const txDate = (data.txDate && /^\d{4}-\d{2}-\d{2}$/.test(data.txDate)) ? data.txDate : wib.date;
+      const txMonth = txDate.slice(0, 7);
+      const txYear = txDate.slice(0, 4);
+      const txTimestamp = (txDate === wib.date) ? wib.timestamp : `${txDate} ${wib.timestamp.slice(11)}`;
+
       const { error } = await sb.from('transactions').insert({
-        tx_timestamp: wib.timestamp, tx_date: wib.date, tx_month: wib.month, tx_year: wib.year,
+        tx_timestamp: txTimestamp, tx_date: txDate, tx_month: txMonth, tx_year: txYear,
         user_label: data.user, jenis: jenisAksi, sku, channel: platform, qty, kotor, admin, bersih, ket
       });
       if (error) return { success: false, message: error.message };
