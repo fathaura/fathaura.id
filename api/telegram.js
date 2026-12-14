@@ -80,6 +80,7 @@ async function getAggregatedData(supabase) {
 
   const wib = getWibNow();
   let totalModalAll = 0, kasBersih = 0, totalPengeluaranAll = 0, totalAdsSpent = 0;
+  let mpPendingKotor = 0, mpPendingBersih = 0;
   let omzetAll = 0, omzetTahun = 0, omzetBulan = 0, omzetHari = 0;
   const stokMap = {}, skuNameMap = {}, hppMap = {}, salesBySku = {};
   let totalStok = 0, totalStokAgen = 0, totalHppStok = 0, totalHppTerjualAll = 0;
@@ -129,6 +130,13 @@ async function getAggregatedData(supabase) {
         salesBySku[t.sku] = (salesBySku[t.sku] || 0) + qty;
         totalHppTerjualAll += qty * (hppMap[t.sku] || 0);
       }
+    } else if (jenis === 'Penjualan Marketplace (Pending)') {
+      mpPendingKotor += kotor;
+      mpPendingBersih += bersih;
+      if (t.sku && t.sku !== '-') {
+        salesBySku[t.sku] = (salesBySku[t.sku] || 0) + qty;
+        totalHppTerjualAll += qty * (hppMap[t.sku] || 0);
+      }
     } else if (jenis === 'Biaya Ads / Iklan' || jenis === 'Pengeluaran Operasional') {
       kasBersih -= kotor;
       if (jenis === 'Biaya Ads / Iklan') totalAdsSpent += kotor;
@@ -146,6 +154,7 @@ async function getAggregatedData(supabase) {
 
   return {
     settings, wib, totalModalAll, kasBersih, totalPengeluaranAll,
+    mpPendingKotor, mpPendingBersih,
     omzetAll, omzetTahun, omzetBulan, omzetHari,
     stokMap, skuNameMap, hppMap, salesBySku, totalStok, totalStokAgen,
     totalHppStok, totalHppTerjualAll, adsBudget, adsSpent: totalAdsSpent, adsRemaining,
@@ -181,6 +190,13 @@ function buildPeriodReportText(d, periodType) {
         soldBySku[t.sku] = (soldBySku[t.sku] || 0) + qty;
         hppTerjual += qty * (d.hppMap[t.sku] || 0);
       }
+    } else if (jenis === 'Penjualan Marketplace (Pending)') {
+      mpPendingKotor += kotor;
+      mpPendingBersih += bersih;
+      if (t.sku && t.sku !== '-') {
+        salesBySku[t.sku] = (salesBySku[t.sku] || 0) + qty;
+        totalHppTerjualAll += qty * (hppMap[t.sku] || 0);
+      }
     } else if (jenis === 'Biaya Ads / Iklan' || jenis === 'Pengeluaran Operasional') {
       keluar += kotor;
     } else if (jenis.includes('Pemasukan Modal')) {
@@ -199,6 +215,7 @@ function buildPeriodReportText(d, periodType) {
     `🕒 Dikirim Pukul: <b>${d.wib.time} WIB</b>\n` +
     `━━━━━━━━━━━━━━━━━━\n` +
     `🏦 <b>Saldo Kas Bersih Saat Ini:</b> Rp ${Number(d.kasBersih).toLocaleString('id-ID')}\n` +
+    (d.mpPendingBersih > 0 ? `⏳ <b>Potensi Marketplace (Belum Tarik):</b> Rp ${Number(d.mpPendingBersih).toLocaleString('id-ID')} (Kotor: Rp ${Number(d.mpPendingKotor).toLocaleString('id-ID')})\n` : '') +
     `💰 <b>Omzet Periode:</b> Rp ${Number(omzet).toLocaleString('id-ID')}\n` +
     `✅ <b>Penjualan Bersih:</b> Rp ${Number(bersih).toLocaleString('id-ID')}\n` +
     `🏷️ <b>Total HPP Terjual:</b> Rp ${Number(hppTerjual).toLocaleString('id-ID')}\n` +
@@ -282,6 +299,7 @@ function buildDetailedDailyReport(d, targetDay) {
   }
 
   msg += `\n🏦 <b>Saldo Kas Bersih:</b> Rp ${Number(d.kasBersih).toLocaleString('id-ID')}\n` +
+    (d.mpPendingBersih > 0 ? `⏳ <b>Potensi Marketplace (Belum Tarik):</b> Rp ${Number(d.mpPendingBersih).toLocaleString('id-ID')} (Kotor: Rp ${Number(d.mpPendingKotor).toLocaleString('id-ID')})\n` : '') +
     `📢 <b>Sisa Biaya Iklan:</b> Rp ${Number(d.adsRemaining).toLocaleString('id-ID')}\n` +
     `📦 <b>Sisa Stok Gudang:</b> ${d.totalStok} pcs (Nilai HPP: Rp ${Number(d.totalHppStok).toLocaleString('id-ID')})`;
   return msg;
@@ -303,6 +321,7 @@ async function buildReply(supabase, cmd) {
       `🕒 Dikirim Pukul: <b>${d.wib.time} WIB</b>\n` +
       `━━━━━━━━━━━━━━━━━━\n` +
       `🏦 <b>Kas Bersih:</b> Rp ${Number(d.kasBersih).toLocaleString('id-ID')}\n` +
+      (d.mpPendingBersih > 0 ? `⏳ <b>Potensi Marketplace (Belum Tarik):</b> Rp ${Number(d.mpPendingBersih).toLocaleString('id-ID')} (Kotor: Rp ${Number(d.mpPendingKotor).toLocaleString('id-ID')})\n` : '') +
       `📥 <b>Pemasukan Modal All Time:</b> Rp ${Number(d.totalModalAll || 0).toLocaleString('id-ID')}\n` +
       `💰 <b>Total Pemasukan All Time:</b> Rp ${totalMasukAll.toLocaleString('id-ID')}\n` +
       `📅 <b>Omzet Hari Ini:</b> Rp ${Number(d.omzetHari).toLocaleString('id-ID')}\n` +

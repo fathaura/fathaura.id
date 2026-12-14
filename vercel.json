@@ -6,6 +6,10 @@
   ],
   "crons": [
     {
+      "path": "/api/marketplace/sync?cron=sync",
+      "schedule": "0 22 * * *"
+    },
+    {
       "path": "/api/telegram?cron=daily",
       "schedule": "0 23 * * *"
     }

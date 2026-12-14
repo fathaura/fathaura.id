@@ -146,6 +146,15 @@
     return res.json();
   }
 
+  async function callMarketplaceSyncApi(payload) {
+    const res = await fetch('/api/marketplace/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {})
+    });
+    return res.json();
+  }
+
   const methods = {
     async checkLogin(username, password) {
       const sb = await ensureSupabase();
@@ -284,9 +293,17 @@
           ukuran: String(payload.ukuran || '30ml').trim(),
           kategori: String(payload.kategori || 'Eau de Parfum').trim()
         };
-        if (payload.updateStok) updates.stok_gudang = Number(payload.stok) || 0;
+        if (payload.updateStok) {
+          updates.stok_gudang = Number(payload.stok) || 0;
+        }
         const { error } = await sb.from('products').update(updates).eq('sku', sku);
         if (error) return { success: false, message: error.message };
+        if (payload.updateStok) {
+          const settings = await getSettingsMap(sb);
+          if (String(settings.MP_AUTO_STOCK_PUSH) === 'true') {
+            callMarketplaceSyncApi({ action: 'push_stock', skus: [sku] }).catch(() => {});
+          }
+        }
         await recordAuditLog(sb, actorName, actorRole, 'EDIT_PRODUK', `Update produk ${sku} (${nama})`);
         return { success: true, message: `Data produk ${nama} berhasil diperbarui!` };
       }
@@ -339,6 +356,8 @@
 
       const wib = getWibParts();
       let totalModalAll = 0, kasBersih = 0, totalAdmin = 0;
+      let mpPendingKotor = 0, mpPendingAdmin = 0, mpPendingBersih = 0;
+      const mpPendingByPlatform = {};
       const adminByPlatform = {};
       let totalAdsSpent = 0, totalPengeluaranAll = 0, pengeluaranHari = 0, pengeluaranBulan = 0, pengeluaranTahun = 0;
       let omzetAll = 0, omzetTahun = 0, omzetBulan = 0, omzetHari = 0;
@@ -395,6 +414,20 @@
             salesBySku[t.sku] = (salesBySku[t.sku] || 0) + qty;
             if (!skuNameMap[t.sku]) skuNameMap[t.sku] = t.sku;
           }
+        } else if (jenis === 'Penjualan Marketplace (Pending)') {
+          mpPendingKotor += kotor;
+          mpPendingAdmin += admin;
+          mpPendingBersih += bersih;
+          const ch = (t.channel && t.channel !== '-') ? t.channel : 'Marketplace';
+          if (!mpPendingByPlatform[ch]) mpPendingByPlatform[ch] = { kotor: 0, admin: 0, bersih: 0, pcs: 0 };
+          mpPendingByPlatform[ch].kotor += kotor;
+          mpPendingByPlatform[ch].admin += admin;
+          mpPendingByPlatform[ch].bersih += bersih;
+          mpPendingByPlatform[ch].pcs += qty;
+          if (t.sku && t.sku !== '-') {
+            salesBySku[t.sku] = (salesBySku[t.sku] || 0) + qty;
+            if (!skuNameMap[t.sku]) skuNameMap[t.sku] = t.sku;
+          }
         } else if (jenis === 'Biaya Ads / Iklan' || jenis === 'Pengeluaran Operasional') {
           kasBersih -= kotor;
           if (jenis === 'Biaya Ads / Iklan') totalAdsSpent += kotor;
@@ -419,6 +452,7 @@
 
       return {
         totalModalAll, kasBersih, totalAdmin, adminByPlatform, totalStok, totalStokAgen,
+        mpPendingKotor, mpPendingAdmin, mpPendingBersih, mpPendingByPlatform,
         stokMap, skuNameMap, salesBySku, agentStockBySku, productsList, agentsList, agentStockList,
         bestSellerName, omzetAll, omzetTahun, omzetBulan, omzetHari,
         bersihAll, bersihTahun, bersihBulan, bersihHari,
@@ -510,6 +544,12 @@
 
       await recordAuditLog(sb, data.user, data.role || 'User', 'EDIT_TRANSAKSI_INPUT', `[${jenisAksi}] SKU: ${sku}, Qty: ${qty}, Channel: ${platform}, Ket: ${ket}`);
 
+      if (sku && sku !== '-' && ['Penjualan Masuk', 'Serah Stok ke Agen', 'Retur Stok dari Agen', 'Restock'].includes(jenisAksi)) {
+        if (String(settings.MP_AUTO_STOCK_PUSH) === 'true') {
+          callMarketplaceSyncApi({ action: 'push_stock', skus: [sku] }).catch(() => {});
+        }
+      }
+
       if (String(settings.TELEGRAM_AUTO_NOTIFY) === 'true' && settings.TELEGRAM_BOT_TOKEN && settings.TELEGRAM_CHAT_ID) {
         const msg = `<b>🔔 TRANSAKSI BARU - FATH AURA</b>\n━━━━━━━━━━━━━━━━━━\n` +
           `• <b>Jenis:</b> ${escapeTgHtml(jenisAksi)}\n` +
@@ -563,7 +603,7 @@
       return { success: true, message: 'Log transaksi berhasil dihapus!' };
     },
 
-    async importMarketplaceTransactions(rows, reduceStock, actorName, actorRole) {
+    async importMarketplaceTransactions(rows, reduceStock, actorName, actorRole, asPending = true) {
       const sb = await ensureSupabase();
       if (!Array.isArray(rows) || rows.length === 0) {
         return { success: false, message: 'Tidak ada data transaksi yang dipilih untuk diimport.' };
@@ -572,6 +612,7 @@
       const wibNow = getWibParts();
       const insertPayload = [];
       const stockDeltaBySku = {};
+      const jenisTx = asPending ? 'Penjualan Marketplace (Pending)' : 'Penjualan Masuk';
 
       rows.forEach(r => {
         const ts = r.timestamp || wibNow.timestamp;
@@ -587,7 +628,7 @@
           tx_month: mn,
           tx_year: yr,
           user_label: actorName || 'Import',
-          jenis: 'Penjualan Masuk',
+          jenis: jenisTx,
           sku,
           channel: r.channel || 'Shopee',
           qty,
@@ -613,11 +654,28 @@
             const newStok = (Number(p.stok_gudang) || 0) - (stockDeltaBySku[p.sku] || 0);
             await sb.from('products').update({ stok_gudang: newStok }).eq('sku', p.sku);
           }
+          const settings = await getSettingsMap(sb);
+          if (String(settings.MP_AUTO_STOCK_PUSH) === 'true') {
+            callMarketplaceSyncApi({ action: 'push_stock', skus }).catch(() => {});
+          }
         }
       }
 
-      await recordAuditLog(sb, actorName, actorRole, 'IMPORT_MARKETPLACE', `Import ${insertPayload.length} transaksi dari ${rows[0].channel || 'Marketplace'} (Potong stok: ${reduceStock ? 'Ya' : 'Tidak'})`);
-      return { success: true, message: `${insertPayload.length} transaksi berhasil diimport ke database!` };
+      await recordAuditLog(sb, actorName, actorRole, 'IMPORT_MARKETPLACE', `Import ${insertPayload.length} transaksi dari ${rows[0].channel || 'Marketplace'} (${asPending ? 'Pending/Belum Tarik' : 'Masuk Kas'}, Potong stok: ${reduceStock ? 'Ya' : 'Tidak'})`);
+      return { success: true, message: `${insertPayload.length} transaksi berhasil diimport (${asPending ? 'Potensi Marketplace - belum digabung ke Kas' : 'Masuk ke Kas Bersih'})!` };
+    },
+
+    async settleMarketplaceTransactions(txIds, actorName, actorRole) {
+      const sb = await ensureSupabase();
+      let query = sb.from('transactions').update({ jenis: 'Penjualan Masuk' }).eq('jenis', 'Penjualan Marketplace (Pending)');
+      if (Array.isArray(txIds) && txIds.length > 0) {
+        query = query.in('id', txIds);
+      }
+      const { error } = await query;
+      if (error) return { success: false, message: error.message };
+      const label = Array.isArray(txIds) && txIds.length > 0 ? `${txIds.length} transaksi` : 'Semua saldo pending marketplace';
+      await recordAuditLog(sb, actorName, actorRole, 'CAIRKAN_MARKETPLACE', `Cairkan ke Kas Bersih: ${label}`);
+      return { success: true, message: `${label} berhasil dicairkan ke Kas Bersih!` };
     },
 
     async deleteProductMaster(sku, actorName, actorRole) {
@@ -695,6 +753,41 @@
     async getTelegramStatus() {
       await ensureSupabase();
       return callTelegramApi({ action: 'status' });
+    },
+
+    async getMarketplaceStatus() {
+      const res = await fetch('/api/marketplace/sync?action=status');
+      return res.json();
+    },
+
+    async getMarketplaceAuthUrl(platform) {
+      const res = await fetch(`/api/marketplace/auth?platform=${encodeURIComponent(platform)}&action=url`);
+      return res.json();
+    },
+
+    async disconnectMarketplace(platform) {
+      const res = await fetch('/api/marketplace/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'disconnect', platform })
+      });
+      return res.json();
+    },
+
+    async syncMarketplaceOrders(platform, days, actor) {
+      return callMarketplaceSyncApi({ action: 'sync_orders', platform, days, actor });
+    },
+
+    async pushMarketplaceStock(skus, platform) {
+      return callMarketplaceSyncApi({ action: 'push_stock', skus, platform });
+    },
+
+    async discoverMarketplaceSkus(platform) {
+      return callMarketplaceSyncApi({ action: 'discover_skus', platform });
+    },
+
+    async saveMarketplaceMapping(id, webSku, syncStock) {
+      return callMarketplaceSyncApi({ action: 'save_mapping', id, web_sku: webSku, sync_stock: syncStock });
     },
 
     async getChatInitData(currentUsername) {
@@ -823,11 +916,12 @@
         if (typeof methods[prop] === 'function') {
           return function () {
             const args = arguments;
-            methods[prop].apply(null, args)
-              .then(res => { if (typeof okCb === 'function') okCb(res); })
+            return methods[prop].apply(null, args)
+              .then(res => { if (typeof okCb === 'function') okCb(res); return res; })
               .catch(err => {
                 if (typeof errCb === 'function') errCb(err);
                 else console.error(prop, err);
+                throw err;
               });
           };
         }

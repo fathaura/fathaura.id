@@ -243,7 +243,19 @@
               </button>
             </div>
             <p class="text-3xl md:text-4xl font-black text-amber-400 tracking-tight" id="mKas">Rp 0</p>
-            <p class="text-xs text-slate-300 mt-1.5">Akumulasi Modal Usaha + Penjualan Bersih - Pengeluaran Ads & Operasional.</p>
+            <p class="text-xs text-slate-300 mt-1.5">Hanya uang yang sudah cair di kas (Modal + Offline/Agen/Cair - Pengeluaran).</p>
+            <div id="boxMpPending" class="hidden mt-3 bg-amber-500/10 border border-amber-400/30 rounded-xl p-3 text-xs space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-amber-300"><i class="fa-solid fa-hourglass-half"></i> Potensi Uang Marketplace (Belum Ditarik): <b id="mMpPendingBersih" class="text-white text-sm">Rp 0</b></span>
+                <button type="button" id="btnSettleAllMp" onclick="settleAllMarketplacePending()" class="superadmin-only hidden bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold px-2.5 py-1 rounded-md text-[11px]">
+                  <i class="fa-solid fa-money-bill-transfer"></i> Cairkan Semua ke Kas
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-slate-300">
+                <span>Kotor (Sebelum Potongan): <b id="mMpPendingKotor" class="text-white">Rp 0</b></span>
+                <span>Potongan / Est. Admin: <b id="mMpPendingAdmin" class="text-rose-300">Rp 0</b></span>
+              </div>
+            </div>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full md:w-auto">
             <div class="bg-indigo-900/50 border border-indigo-700/50 p-3 rounded-xl text-right">
@@ -388,6 +400,98 @@
             </div>
           </div>
         </div>
+
+        <!-- INTEGRASI API RESMI SHOPEE & TIKTOK SHOP -->
+        <div class="bg-white p-5 rounded-xl border shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
+            <div>
+              <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                <i class="fa-solid fa-plug-circle-bolt text-indigo-600 text-base"></i> Integrasi API Resmi Shopee &amp; TikTok Shop
+              </h3>
+              <p class="text-[11px] text-slate-500">Sinkronisasi otomatis order, potongan admin real, kas bersih, dan stok 2-arah via API resmi &amp; Webhook.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="runApiMarketplaceSync(this)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5">
+                <i class="fa-solid fa-arrows-rotate"></i> Sync Order &amp; Kas Sekarang
+              </button>
+              <button type="button" onclick="runPushMarketplaceStock(this)" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5">
+                <i class="fa-solid fa-boxes-stacked"></i> Push Stok ke Marketplace
+              </button>
+            </div>
+          </div>
+
+          <!-- Status Koneksi Platform -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Shopee Card -->
+            <div class="border rounded-xl p-4 bg-orange-50/40 border-orange-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-sm text-orange-900 flex items-center gap-2">
+                  <i class="fa-solid fa-bag-shopping text-orange-500"></i> Shopee Open Platform
+                </span>
+                <span id="mpShopeeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">Memuat...</span>
+              </div>
+              <p id="mpShopeeInfo" class="text-xs text-slate-600">Memeriksa status koneksi Shopee...</p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" id="btnConnectShopee" onclick="connectMarketplace('shopee')" class="bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+                  <i class="fa-solid fa-link"></i> Hubungkan Shopee
+                </button>
+                <button type="button" id="btnDiscoverShopee" onclick="discoverMarketplaceSkus('shopee', this)" class="hidden bg-white border border-orange-300 hover:bg-orange-50 text-orange-800 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                  <i class="fa-solid fa-magnifying-glass"></i> Tarik SKU Produk
+                </button>
+                <button type="button" id="btnDisconnectShopee" onclick="disconnectMarketplace('shopee')" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                  Putuskan
+                </button>
+              </div>
+            </div>
+
+            <!-- TikTok Shop Card -->
+            <div class="border rounded-xl p-4 bg-slate-50 border-slate-300 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                  <i class="fa-brands fa-tiktok text-slate-900"></i> TikTok Shop Partner
+                </span>
+                <span id="mpTiktokBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">Memuat...</span>
+              </div>
+              <p id="mpTiktokInfo" class="text-xs text-slate-600">Memeriksa status koneksi TikTok Shop...</p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" id="btnConnectTiktok" onclick="connectMarketplace('tiktok')" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+                  <i class="fa-solid fa-link"></i> Hubungkan TikTok Shop
+                </button>
+                <button type="button" id="btnDiscoverTiktok" onclick="discoverMarketplaceSkus('tiktok', this)" class="hidden bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                  <i class="fa-solid fa-magnifying-glass"></i> Tarik SKU Produk
+                </button>
+                <button type="button" id="btnDisconnectTiktok" onclick="disconnectMarketplace('tiktok')" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                  Putuskan
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabel Mapping SKU -->
+          <div class="space-y-2 pt-1">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-bold text-slate-700">Mapping SKU Web &lt;-&gt; Marketplace (untuk Sinkronisasi Stok &amp; Order Akurat)</p>
+              <span class="text-[10px] text-slate-500">Endpoint Webhook: <code class="bg-slate-100 px-1.5 py-0.5 rounded">/api/marketplace/webhook</code></span>
+            </div>
+            <div class="overflow-x-auto max-h-64 overflow-y-auto border rounded-xl">
+              <table class="w-full text-left text-xs whitespace-nowrap">
+                <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                  <tr>
+                    <th class="p-2.5">Platform</th>
+                    <th class="p-2.5">Produk / Variasi Marketplace</th>
+                    <th class="p-2.5">SKU Marketplace</th>
+                    <th class="p-2.5">SKU Web Fath Aura</th>
+                    <th class="p-2.5 text-center">Auto Stok</th>
+                    <th class="p-2.5">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="mpMappingTbody" class="divide-y">
+                  <tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada mapping SKU. Hubungkan toko lalu klik "Tarik SKU Produk".</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- ================================================================== -->
@@ -482,9 +586,12 @@
               </h3>
               <p class="text-[11px] text-slate-500">Upload file export pesanan/penghasilan dari Seller Center — otomatis hitung kotor, potongan admin, bersih, dan potong stok.</p>
             </div>
+            <button type="button" onclick="runApiMarketplaceSync(this)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-sm flex items-center gap-1.5 self-start sm:self-auto">
+              <i class="fa-solid fa-arrows-rotate"></i> Tarik Order Otomatis (API)
+            </button>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs items-end">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs items-end">
             <div>
               <label class="font-semibold text-slate-600 block mb-1">Platform Sumber</label>
               <select id="impPlatform" class="w-full border rounded-lg p-2.5 bg-white">
@@ -501,20 +608,29 @@
               <input type="checkbox" id="impReduceStock" checked class="rounded text-emerald-600">
               <span>Kurangi Stok Gudang Otomatis</span>
             </label>
+            <label class="flex items-center gap-2 text-xs text-amber-900 bg-amber-50 p-2.5 rounded-lg border border-amber-200 cursor-pointer" title="Uang tidak langsung masuk ke Total Kas Bersih sebelum ditarik dari Shopee/TikTok">
+              <input type="checkbox" id="impAsPending" checked class="rounded text-amber-600">
+              <span>Pisahkan dari Kas (Belum Ditarik)</span>
+            </label>
           </div>
+          <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+            <input type="checkbox" id="impUseEstFee" checked class="rounded text-indigo-600">
+            <span>Hitung estimasi potongan admin otomatis (sesuai % fee platform) jika file Daftar Pesanan belum memiliki kolom Settlement/Penghasilan</span>
+          </label>
 
           <!-- PREVIEW HASIL PARSING -->
           <div id="impPreviewWrap" class="hidden space-y-3">
             <div id="impFeeNotice" class="hidden bg-amber-50 border border-amber-300 text-amber-900 p-3 rounded-xl text-xs">
               <i class="fa-solid fa-circle-info text-amber-600 mr-1"></i>
-              <b>Info File Pesanan:</b> File yang diupload tidak memiliki kolom <i>Biaya Admin/Komisi</i> atau <i>Total Penghasilan/Settlement</i> (khas file Daftar Pesanan). Nilai <b>Bersih</b> sementara disamakan dengan <b>Harga Jual</b>. Untuk potongan admin &amp; uang bersih real otomatis, upload file <b>Laporan Penghasilan / Settlement</b> dari Seller Center.
+              <b>Info File Pesanan (Sedang Dikirim / Diterima / Belum Settlement):</b> File belum memiliki kolom <i>Biaya Admin</i> atau <i>Settlement</i>. Sistem menampilkan <b>Potensi Uang Masuk Kotor</b> (sebelum potongan) dan <b>Potensi Bersih</b> (mengikuti estimasi % fee platform jika dicentang). Semua order non-batal tetap dimasukkan agar <b>stok gudang terupdate</b>.
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 p-3 rounded-xl text-xs">
               <div class="flex flex-wrap gap-3 text-emerald-900">
-                <span>Total Baris Valid: <b id="impValidCount">0</b></span>
+                <span>Baris Valid: <b id="impValidCount">0</b></span>
                 <span>Dilewati (Batal/Duplikat): <b id="impSkipCount">0</b></span>
-                <span>Total Kotor: <b id="impSumKotor">Rp 0</b></span>
-                <span>Total Bersih: <b id="impSumBersih">Rp 0</b></span>
+                <span>Potensi Kotor (Sebelum Potongan): <b id="impSumKotor">Rp 0</b></span>
+                <span>Potongan/Est. Admin: <b id="impSumAdmin" class="text-rose-700">Rp 0</b></span>
+                <span>Potensi Bersih: <b id="impSumBersih" class="text-emerald-700">Rp 0</b></span>
               </div>
               <button type="button" id="btnRunImport" onclick="executeMarketplaceImport()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-lg text-xs">
                 <i class="fa-solid fa-cloud-arrow-up"></i> Import Sekarang
@@ -528,16 +644,109 @@
                     <th class="p-2"><input type="checkbox" id="impCheckAll" checked onchange="toggleAllImportRows(this.checked)"></th>
                     <th class="p-2">Tanggal</th>
                     <th class="p-2">No. Order</th>
+                    <th class="p-2">Status Order</th>
                     <th class="p-2">Produk / SKU Marketplace</th>
                     <th class="p-2">Map ke SKU Web</th>
                     <th class="p-2">Qty</th>
                     <th class="p-2">Kotor</th>
                     <th class="p-2">Admin</th>
-                    <th class="p-2">Bersih</th>
+                    <th class="p-2">Potensi Bersih</th>
                     <th class="p-2">Status</th>
                   </tr>
                 </thead>
                 <tbody id="impPreviewTbody" class="divide-y"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- INTEGRASI API RESMI SHOPEE & TIKTOK SHOP -->
+        <div class="bg-white p-5 rounded-xl border shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
+            <div>
+              <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                <i class="fa-solid fa-plug-circle-bolt text-indigo-600 text-base"></i> Integrasi API Resmi Shopee &amp; TikTok Shop
+              </h3>
+              <p class="text-[11px] text-slate-500">Sinkronisasi otomatis order, potongan admin real, kas bersih, dan stok 2-arah via API resmi &amp; Webhook.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="runApiMarketplaceSync(this)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5">
+                <i class="fa-solid fa-arrows-rotate"></i> Sync Order &amp; Kas Sekarang
+              </button>
+              <button type="button" onclick="runPushMarketplaceStock(this)" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5">
+                <i class="fa-solid fa-boxes-stacked"></i> Push Stok ke Marketplace
+              </button>
+            </div>
+          </div>
+
+          <!-- Status Koneksi Platform -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Shopee Card -->
+            <div class="border rounded-xl p-4 bg-orange-50/40 border-orange-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-sm text-orange-900 flex items-center gap-2">
+                  <i class="fa-solid fa-bag-shopping text-orange-500"></i> Shopee Open Platform
+                </span>
+                <span id="mpShopeeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">Memuat...</span>
+              </div>
+              <p id="mpShopeeInfo" class="text-xs text-slate-600">Memeriksa status koneksi Shopee...</p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" id="btnConnectShopee" onclick="connectMarketplace('shopee')" class="bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+                  <i class="fa-solid fa-link"></i> Hubungkan Shopee
+                </button>
+                <button type="button" id="btnDiscoverShopee" onclick="discoverMarketplaceSkus('shopee', this)" class="hidden bg-white border border-orange-300 hover:bg-orange-50 text-orange-800 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                  <i class="fa-solid fa-magnifying-glass"></i> Tarik SKU Produk
+                </button>
+                <button type="button" id="btnDisconnectShopee" onclick="disconnectMarketplace('shopee')" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                  Putuskan
+                </button>
+              </div>
+            </div>
+
+            <!-- TikTok Shop Card -->
+            <div class="border rounded-xl p-4 bg-slate-50 border-slate-300 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                  <i class="fa-brands fa-tiktok text-slate-900"></i> TikTok Shop Partner
+                </span>
+                <span id="mpTiktokBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">Memuat...</span>
+              </div>
+              <p id="mpTiktokInfo" class="text-xs text-slate-600">Memeriksa status koneksi TikTok Shop...</p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" id="btnConnectTiktok" onclick="connectMarketplace('tiktok')" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+                  <i class="fa-solid fa-link"></i> Hubungkan TikTok Shop
+                </button>
+                <button type="button" id="btnDiscoverTiktok" onclick="discoverMarketplaceSkus('tiktok', this)" class="hidden bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                  <i class="fa-solid fa-magnifying-glass"></i> Tarik SKU Produk
+                </button>
+                <button type="button" id="btnDisconnectTiktok" onclick="disconnectMarketplace('tiktok')" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                  Putuskan
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabel Mapping SKU -->
+          <div class="space-y-2 pt-1">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-bold text-slate-700">Mapping SKU Web &lt;-&gt; Marketplace (untuk Sinkronisasi Stok &amp; Order Akurat)</p>
+              <span class="text-[10px] text-slate-500">Endpoint Webhook: <code class="bg-slate-100 px-1.5 py-0.5 rounded">/api/marketplace/webhook</code></span>
+            </div>
+            <div class="overflow-x-auto max-h-64 overflow-y-auto border rounded-xl">
+              <table class="w-full text-left text-xs whitespace-nowrap">
+                <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                  <tr>
+                    <th class="p-2.5">Platform</th>
+                    <th class="p-2.5">Produk / Variasi Marketplace</th>
+                    <th class="p-2.5">SKU Marketplace</th>
+                    <th class="p-2.5">SKU Web Fath Aura</th>
+                    <th class="p-2.5 text-center">Auto Stok</th>
+                    <th class="p-2.5">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="mpMappingTbody" class="divide-y">
+                  <tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada mapping SKU. Hubungkan toko lalu klik "Tarik SKU Produk".</td></tr>
+                </tbody>
               </table>
             </div>
           </div>
@@ -764,7 +973,8 @@
                   <option value="GROUP_IN">Semua Pemasukan (Penjualan + Modal)</option>
                   <option value="GROUP_OUT">Semua Pengeluaran (Ads + Ops)</option>
                   <option value="GROUP_STOCK">Aktivitas Stok & Agen</option>
-                  <option value="Penjualan Masuk">Penjualan Masuk</option>
+                  <option value="Penjualan Masuk">Penjualan Masuk (Sudah di Kas)</option>
+                  <option value="Penjualan Marketplace (Pending)">Penjualan Marketplace (Pending / Belum Tarik)</option>
                   <option value="Penjualan Agen">Penjualan Agen</option>
                   <option value="Pemasukan Modal">Pemasukan Modal</option>
                   <option value="Biaya Ads / Iklan">Biaya Ads / Iklan</option>
@@ -948,6 +1158,25 @@
                 </p>
               </div>
 
+              <!-- PENGATURAN SINKRONISASI MARKETPLACE -->
+              <div class="space-y-2.5 bg-indigo-50/70 p-3.5 rounded-xl border border-indigo-200">
+                <h3 class="font-bold text-indigo-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                  <i class="fa-solid fa-store text-indigo-600 text-sm"></i> Opsi Sinkronisasi API Marketplace
+                </h3>
+                <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input type="checkbox" id="cfgMpAutoDeduct" class="rounded text-indigo-600">
+                  <span>Potong stok gudang otomatis saat order API Shopee/TikTok masuk</span>
+                </label>
+                <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input type="checkbox" id="cfgMpAutoPush" class="rounded text-indigo-600">
+                  <span>Push stok gudang otomatis ke Shopee &amp; TikTok saat stok berubah</span>
+                </label>
+                <div class="flex items-center gap-2">
+                  <label class="text-[11px] font-semibold text-slate-600">Rentang Tarik Order (Hari):</label>
+                  <input type="number" id="cfgMpSyncDays" min="1" max="14" value="7" class="w-20 border rounded-lg p-1.5 text-xs bg-white">
+                </div>
+              </div>
+
               <button type="submit" id="btnSaveCfg" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg shadow-sm active:scale-95 transition">
                 Simpan Semua Pengaturan
               </button>
@@ -1015,6 +1244,98 @@
                   <tbody id="usersTbody" class="divide-y"></tbody>
                 </table>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- INTEGRASI API RESMI SHOPEE & TIKTOK SHOP -->
+        <div class="bg-white p-5 rounded-xl border shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
+            <div>
+              <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                <i class="fa-solid fa-plug-circle-bolt text-indigo-600 text-base"></i> Integrasi API Resmi Shopee &amp; TikTok Shop
+              </h3>
+              <p class="text-[11px] text-slate-500">Sinkronisasi otomatis order, potongan admin real, kas bersih, dan stok 2-arah via API resmi &amp; Webhook.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="runApiMarketplaceSync(this)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5">
+                <i class="fa-solid fa-arrows-rotate"></i> Sync Order &amp; Kas Sekarang
+              </button>
+              <button type="button" onclick="runPushMarketplaceStock(this)" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5">
+                <i class="fa-solid fa-boxes-stacked"></i> Push Stok ke Marketplace
+              </button>
+            </div>
+          </div>
+
+          <!-- Status Koneksi Platform -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Shopee Card -->
+            <div class="border rounded-xl p-4 bg-orange-50/40 border-orange-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-sm text-orange-900 flex items-center gap-2">
+                  <i class="fa-solid fa-bag-shopping text-orange-500"></i> Shopee Open Platform
+                </span>
+                <span id="mpShopeeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">Memuat...</span>
+              </div>
+              <p id="mpShopeeInfo" class="text-xs text-slate-600">Memeriksa status koneksi Shopee...</p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" id="btnConnectShopee" onclick="connectMarketplace('shopee')" class="bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+                  <i class="fa-solid fa-link"></i> Hubungkan Shopee
+                </button>
+                <button type="button" id="btnDiscoverShopee" onclick="discoverMarketplaceSkus('shopee', this)" class="hidden bg-white border border-orange-300 hover:bg-orange-50 text-orange-800 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                  <i class="fa-solid fa-magnifying-glass"></i> Tarik SKU Produk
+                </button>
+                <button type="button" id="btnDisconnectShopee" onclick="disconnectMarketplace('shopee')" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                  Putuskan
+                </button>
+              </div>
+            </div>
+
+            <!-- TikTok Shop Card -->
+            <div class="border rounded-xl p-4 bg-slate-50 border-slate-300 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                  <i class="fa-brands fa-tiktok text-slate-900"></i> TikTok Shop Partner
+                </span>
+                <span id="mpTiktokBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">Memuat...</span>
+              </div>
+              <p id="mpTiktokInfo" class="text-xs text-slate-600">Memeriksa status koneksi TikTok Shop...</p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" id="btnConnectTiktok" onclick="connectMarketplace('tiktok')" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+                  <i class="fa-solid fa-link"></i> Hubungkan TikTok Shop
+                </button>
+                <button type="button" id="btnDiscoverTiktok" onclick="discoverMarketplaceSkus('tiktok', this)" class="hidden bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                  <i class="fa-solid fa-magnifying-glass"></i> Tarik SKU Produk
+                </button>
+                <button type="button" id="btnDisconnectTiktok" onclick="disconnectMarketplace('tiktok')" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                  Putuskan
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabel Mapping SKU -->
+          <div class="space-y-2 pt-1">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-bold text-slate-700">Mapping SKU Web &lt;-&gt; Marketplace (untuk Sinkronisasi Stok &amp; Order Akurat)</p>
+              <span class="text-[10px] text-slate-500">Endpoint Webhook: <code class="bg-slate-100 px-1.5 py-0.5 rounded">/api/marketplace/webhook</code></span>
+            </div>
+            <div class="overflow-x-auto max-h-64 overflow-y-auto border rounded-xl">
+              <table class="w-full text-left text-xs whitespace-nowrap">
+                <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                  <tr>
+                    <th class="p-2.5">Platform</th>
+                    <th class="p-2.5">Produk / Variasi Marketplace</th>
+                    <th class="p-2.5">SKU Marketplace</th>
+                    <th class="p-2.5">SKU Web Fath Aura</th>
+                    <th class="p-2.5 text-center">Auto Stok</th>
+                    <th class="p-2.5">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="mpMappingTbody" class="divide-y">
+                  <tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada mapping SKU. Hubungkan toko lalu klik "Tarik SKU Produk".</td></tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
@@ -1628,7 +1949,7 @@
       if (tabName === 'database') renderDatabaseTab();
       if (tabName === 'logs') loadLogs();
       if (tabName === 'account') renderAccountTab();
-      if (tabName === 'settings') { fillSettingsForm(); loadUsersList(); }
+      if (tabName === 'settings') { fillSettingsForm(); loadUsersList(); loadMarketplaceStatus(); }
     }
 
     // ========================================================================
@@ -1714,6 +2035,16 @@
 
     function renderDashboardStatic(data) {
       document.getElementById('mKas').innerText = formatKasRp(data.kasBersih);
+      const mpPendBersih = Number(data.mpPendingBersih || 0);
+      const mpPendKotor = Number(data.mpPendingKotor || 0);
+      const mpPendAdmin = Number(data.mpPendingAdmin || 0);
+      const boxMpPend = document.getElementById('boxMpPending');
+      if (boxMpPend) {
+        boxMpPend.classList.toggle('hidden', mpPendBersih <= 0 && mpPendKotor <= 0);
+        document.getElementById('mMpPendingBersih').innerText = formatKasRp(mpPendBersih);
+        document.getElementById('mMpPendingKotor').innerText = formatKasRp(mpPendKotor);
+        document.getElementById('mMpPendingAdmin').innerText = formatKasRp(mpPendAdmin);
+      }
       updateHideKasButtons();
       document.getElementById('mAllStok').innerText = data.totalStok + ' pcs';
       document.getElementById('mAllStokAgen').innerText = (data.totalStokAgen || 0) + ' pcs';
@@ -1818,6 +2149,13 @@
           if (t.channel && t.channel !== '-') {
             pAdminByPlat[t.channel] = (pAdminByPlat[t.channel] || 0) + t.admin;
           }
+          if (t.sku && t.sku !== '-') {
+            pSalesBySku[t.sku] = (pSalesBySku[t.sku] || 0) + t.qty;
+          }
+        } else if (t.jenis === 'Penjualan Marketplace (Pending)') {
+          pPcs += t.qty;
+          if (t.sku && hppMap[t.sku]) pHppTerjual += hppMap[t.sku] * Number(t.qty || 0);
+          filteredSalesTxs.push(t);
           if (t.sku && t.sku !== '-') {
             pSalesBySku[t.sku] = (pSalesBySku[t.sku] || 0) + t.qty;
           }
@@ -2648,11 +2986,13 @@
       } else {
         pageItems.forEach(l => {
           const isOut = ['Biaya Ads / Iklan', 'Pengeluaran Operasional'].includes(l.jenis);
-          const badgeCls = isOut ? 'bg-rose-100 text-rose-700' : (l.jenis.includes('Penjualan') || l.jenis.includes('Modal') ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700');
+          const isPendingMp = l.jenis === 'Penjualan Marketplace (Pending)';
+          const badgeCls = isOut ? 'bg-rose-100 text-rose-700' : (isPendingMp ? 'bg-amber-100 text-amber-800' : (l.jenis.includes('Penjualan') || l.jenis.includes('Modal') ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700'));
 
           const row = document.createElement('tr');
           row.className = 'hover:bg-slate-50';
-          const actTd = (isSA && l.id) ? `<td class="p-3 space-x-1"><button onclick="openEditLog(${l.id})" class="px-2 py-1 bg-amber-100 text-amber-800 rounded text-[11px] font-bold">Edit</button><button onclick="deleteLogRow(${l.id})" class="px-2 py-1 bg-rose-100 text-rose-700 rounded text-[11px] font-bold">Hapus</button></td>` : (isSA ? '<td class="p-3">-</td>' : '');
+          const settleBtn = (isSA && isPendingMp && l.id) ? `<button onclick="settleSingleMarketplaceLog(${l.id})" class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded text-[11px] font-bold" title="Uang sudah ditarik ke kas">Cairkan</button>` : '';
+          const actTd = (isSA && l.id) ? `<td class="p-3 space-x-1">${settleBtn}<button onclick="openEditLog(${l.id})" class="px-2 py-1 bg-amber-100 text-amber-800 rounded text-[11px] font-bold">Edit</button><button onclick="deleteLogRow(${l.id})" class="px-2 py-1 bg-rose-100 text-rose-700 rounded text-[11px] font-bold">Hapus</button></td>` : (isSA ? '<td class="p-3">-</td>' : '');
           row.innerHTML = `
             <td class="p-3 text-xs text-slate-500 font-mono">${l.timestamp}</td>
             <td class="p-3 font-semibold text-slate-700">${l.user}</td>
@@ -2739,6 +3079,12 @@
       document.getElementById('cfgTgToken').value = settings['TELEGRAM_BOT_TOKEN'] || '';
       document.getElementById('cfgTgChatId').value = settings['TELEGRAM_CHAT_ID'] || '';
       document.getElementById('cfgTgAuto').checked = String(settings['TELEGRAM_AUTO_NOTIFY']) === 'true';
+      const elDeduct = document.getElementById('cfgMpAutoDeduct');
+      const elPush = document.getElementById('cfgMpAutoPush');
+      const elDays = document.getElementById('cfgMpSyncDays');
+      if (elDeduct) elDeduct.checked = String(settings['MP_AUTO_DEDUCT_STOCK'] ?? 'true') === 'true';
+      if (elPush) elPush.checked = String(settings['MP_AUTO_STOCK_PUSH'] ?? 'true') === 'true';
+      if (elDays) elDays.value = settings['MP_SYNC_DAYS'] || 7;
 
       if (settings['APP_LOGO_URL']) {
         document.getElementById('cfgLogoBase64').value = settings['APP_LOGO_URL'];
@@ -2806,7 +3152,10 @@
         'APP_LOGO_URL': logoUrl,
         'TELEGRAM_BOT_TOKEN': document.getElementById('cfgTgToken').value.trim(),
         'TELEGRAM_CHAT_ID': document.getElementById('cfgTgChatId').value.trim(),
-        'TELEGRAM_AUTO_NOTIFY': document.getElementById('cfgTgAuto').checked ? 'true' : 'false'
+        'TELEGRAM_AUTO_NOTIFY': document.getElementById('cfgTgAuto').checked ? 'true' : 'false',
+        'MP_AUTO_DEDUCT_STOCK': document.getElementById('cfgMpAutoDeduct')?.checked ? 'true' : 'false',
+        'MP_AUTO_STOCK_PUSH': document.getElementById('cfgMpAutoPush')?.checked ? 'true' : 'false',
+        'MP_SYNC_DAYS': document.getElementById('cfgMpSyncDays')?.value || '7'
       };
 
       let allPlatforms = new Set([...dynamicPlatforms, ...Object.keys(globalData.adminByPlatform || {}).map(p => p === 'Offline Store' ? 'Offline' : p)]);
@@ -3782,7 +4131,8 @@
           const viewBy = String(pickCol(row, ['Lihat berdasarkan', 'View By']) || '').trim().toLowerCase();
           if (viewBy === 'order') return;
         }
-        const statusRaw = String(pickCol(row, ['Status Pesanan', 'Order Status', 'Status']) || '').toLowerCase();
+        const orderStatusRaw = String(pickCol(row, ['Status Pesanan', 'Order Status', 'Status']) || '').trim();
+        const statusRaw = orderStatusRaw.toLowerCase();
         const orderIdRaw = String(pickCol(row, ['No. Pesanan', 'Order ID', 'Order/adjustment ID', 'ID Pesanan/Penyesuaian', 'ID pesanan terkait', 'Related order ID', 'ID Pesanan']) || '').trim();
         if (statusRaw.includes('current order status') || orderIdRaw.toLowerCase().includes('platform unique')) {
           return;
@@ -3824,6 +4174,8 @@
         if (kotor <= 0 && netCol <= 0) { skipped++; return; }
         let admin = 0;
         let bersih = 0;
+        const useEstFee = document.getElementById('impUseEstFee')?.checked ?? true;
+        const estFeePct = Number((globalData && globalData.settings && globalData.settings['FEE_' + platform]) || 0) / 100;
         if (netCol > 0 && kotor > 0) {
           bersih = netCol;
           admin = Math.max(0, kotor - bersih);
@@ -3834,13 +4186,17 @@
           admin = feeSum;
           bersih = netCol;
           kotor = bersih + admin;
+        } else if (useEstFee && estFeePct > 0 && kotor > 0) {
+          admin = Math.round(kotor * estFeePct);
+          bersih = Math.max(0, kotor - admin);
         } else {
           admin = 0;
           bersih = kotor;
         }
 
         const ts = normalizeDateStr(pickCol(row, ['Waktu Pesanan Dibuat', 'Waktu Pembuatan Pesanan', 'Waktu pembuatan transaksi', 'Waktu pemesanan', 'Tanggal Pesanan', 'Tgl Pesanan', 'Order Created Time', 'Created Time', 'Created At', 'Waktu Pembayaran Dilakukan', 'Order Paid Time', 'Paid Time', 'Waktu Pesanan Selesai', 'Tanggal Transaksi', 'Order Date', 'Tanggal', 'Date']));
-        const ket = `${platform} #${orderId}`;
+        const statusTag = orderStatusRaw ? ` [${orderStatusRaw}]` : '';
+        const ket = `${platform} #${orderId}${statusTag}`;
         const isDup = Array.from(existingKets).some(k => k.includes('#' + orderId));
         if (isDup) skipped++;
 
@@ -3849,6 +4205,7 @@
           isDup,
           timestamp: ts,
           orderId,
+          orderStatus: orderStatusRaw || 'Siap/Diproses',
           rawLabel: rawSku ? `${rawName} (${rawSku})` : rawName,
           mapKey: (rawSku || rawName || '').trim().toLowerCase(),
           sku: guessWebSku(rawSku, rawName),
@@ -3872,10 +4229,10 @@
       const tbody = document.getElementById('impPreviewTbody');
       tbody.innerHTML = '';
       const skus = Object.keys((globalData && globalData.stokMap) || {});
-      let validCnt = 0, sumK = 0, sumB = 0;
+      let validCnt = 0, sumK = 0, sumA = 0, sumB = 0;
 
       parsedImportRows.forEach((r, i) => {
-        if (r.checked) { validCnt++; sumK += r.kotor; sumB += r.bersih; }
+        if (r.checked) { validCnt++; sumK += r.kotor; sumA += r.admin; sumB += r.bersih; }
         const skuOpts = skus.map(s => `<option value="${s}" ${r.sku === s ? 'selected' : ''}>${globalData.skuNameMap[s] || s} (${s})</option>`).join('');
         const tr = document.createElement('tr');
         tr.className = r.isDup ? 'bg-slate-50 text-slate-400' : 'hover:bg-slate-50';
@@ -3883,6 +4240,7 @@
           <td class="p-2"><input type="checkbox" ${r.checked ? 'checked' : ''} onchange="toggleImportRow(${i}, this.checked)"></td>
           <td class="p-2"><input type="date" value="${String(r.timestamp).slice(0, 10)}" onchange="changeImportRowDate(${i}, this.value)" class="border rounded px-1.5 py-0.5 text-[11px] font-mono bg-white"></td>
           <td class="p-2 font-mono text-[11px]">${r.orderId}</td>
+          <td class="p-2 text-[11px]"><span class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded">${r.orderStatus || '-'}</span></td>
           <td class="p-2 max-w-[180px] truncate" title="${r.rawLabel}">${r.rawLabel}</td>
           <td class="p-2"><select onchange="changeImportRowSku(${i}, this.value)" class="border rounded px-1.5 py-1 text-xs bg-white">${skuOpts}</select></td>
           <td class="p-2 font-bold">${r.qty}</td>
@@ -3896,6 +4254,8 @@
 
       document.getElementById('impValidCount').innerText = validCnt;
       document.getElementById('impSumKotor').innerText = formatRp(sumK);
+      const sumAdminEl = document.getElementById('impSumAdmin');
+      if (sumAdminEl) sumAdminEl.innerText = formatRp(sumA);
       document.getElementById('impSumBersih').innerText = formatRp(sumB);
     }
 
@@ -3932,6 +4292,7 @@
       const btn = document.getElementById('btnRunImport');
       btn.disabled = true; btn.innerText = 'Mengimport...';
       const reduceStock = document.getElementById('impReduceStock').checked;
+      const asPending = document.getElementById('impAsPending')?.checked ?? true;
       const actor = currentUser ? `${currentUser.namaAsli} (${currentUser.kodeUser})` : 'Import';
       const role = currentUser ? currentUser.role : 'Admin';
 
@@ -3946,8 +4307,223 @@
         } else {
           showNotif('Gagal Import', res.message, 'error');
         }
-      }).importMarketplaceTransactions(selected, reduceStock, actor, role);
+      }).importMarketplaceTransactions(selected, reduceStock, actor, role, asPending);
     }
+
+    function settleAllMarketplacePending() {
+      if (!confirm('Cairkan SEMUA saldo Penjualan Marketplace (Pending) ke Kas Bersih sekarang?\n\nPastikan uangnya memang sudah ditarik dari Shopee/TikTok ke rekening kas.')) return;
+      const actor = currentUser ? `${currentUser.namaAsli} (${currentUser.kodeUser})` : 'Super Admin';
+      const role = currentUser ? currentUser.role : 'Super Admin';
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          showNotif('Berhasil Dicairkan', res.message, 'success');
+          loadDashboard(true, loadLogs);
+        } else {
+          showNotif('Gagal', res.message, 'error');
+        }
+      }).settleMarketplaceTransactions(null, actor, role);
+    }
+
+    function settleSingleMarketplaceLog(id) {
+      if (!confirm('Tandai order ini sudah cair/ditarik ke Kas Bersih?')) return;
+      const actor = currentUser ? `${currentUser.namaAsli} (${currentUser.kodeUser})` : 'Super Admin';
+      const role = currentUser ? currentUser.role : 'Super Admin';
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          showNotif('Berhasil Dicairkan', res.message, 'success');
+          loadDashboard(true, loadLogs);
+        } else {
+          showNotif('Gagal', res.message, 'error');
+        }
+      }).settleMarketplaceTransactions([id], actor, role);
+    }
+
+    // ========================================================================
+    // INTEGRASI API RESMI SHOPEE & TIKTOK SHOP
+    // ========================================================================
+    async function loadMarketplaceStatus() {
+      try {
+        const res = await google.script.run.getMarketplaceStatus();
+        if (!res || !res.success) return;
+
+        const env = res.env || {};
+        const conns = {};
+        (res.connections || []).forEach(c => { conns[c.platform] = c; });
+
+        const renderPlatform = (plat, isEnvReady, badgeId, infoId, btnConnId, btnDiscId, btnDiscovId) => {
+          const c = conns[plat];
+          const badge = document.getElementById(badgeId);
+          const info = document.getElementById(infoId);
+          const btnConn = document.getElementById(btnConnId);
+          const btnDisc = document.getElementById(btnDiscId);
+          const btnDiscov = document.getElementById(btnDiscovId);
+          if (!badge || !info) return;
+
+          if (!isEnvReady) {
+            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+            badge.innerText = 'Env Belum Diset';
+            info.innerHTML = plat === 'shopee'
+              ? 'Set <code>SHOPEE_PARTNER_ID</code> &amp; <code>SHOPEE_PARTNER_KEY</code> di Vercel Environment Variables.'
+              : 'Set <code>TIKTOK_APP_KEY</code> &amp; <code>TIKTOK_APP_SECRET</code> di Vercel Environment Variables.';
+            return;
+          }
+
+          if (c && c.status === 'connected') {
+            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+            badge.innerText = 'Terhubung';
+            const lastSync = c.last_sync_at ? new Date(c.last_sync_at).toLocaleString('id-ID') : 'Belum pernah';
+            info.innerHTML = `Toko: <b>${c.shop_name || c.shop_id}</b> (ID: ${c.shop_id})<br>Sync terakhir: <b>${lastSync}</b>` +
+              (c.last_error ? `<br><span class="text-rose-600">${c.last_error}</span>` : '');
+            if (btnConn) btnConn.innerText = 'Reconnect';
+            if (btnDisc) btnDisc.classList.remove('hidden');
+            if (btnDiscov) btnDiscov.classList.remove('hidden');
+          } else {
+            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600';
+            badge.innerText = 'Belum Terhubung';
+            info.innerText = 'App credentials siap. Klik tombol Hubungkan untuk otorisasi toko.';
+            if (btnDisc) btnDisc.classList.add('hidden');
+            if (btnDiscov) btnDiscov.classList.add('hidden');
+          }
+        };
+
+        renderPlatform('shopee', env.shopeeConfigured, 'mpShopeeBadge', 'mpShopeeInfo', 'btnConnectShopee', 'btnDisconnectShopee', 'btnDiscoverShopee');
+        renderPlatform('tiktok', env.tiktokConfigured, 'mpTiktokBadge', 'mpTiktokInfo', 'btnConnectTiktok', 'btnDisconnectTiktok', 'btnDiscoverTiktok');
+
+        renderMarketplaceMappings(res.mappings || []);
+      } catch (e) {
+        console.error('loadMarketplaceStatus error:', e);
+      }
+    }
+
+    function renderMarketplaceMappings(mappings) {
+      const tbody = document.getElementById('mpMappingTbody');
+      if (!tbody) return;
+      if (!mappings || mappings.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada mapping SKU. Hubungkan toko lalu klik "Tarik SKU Produk".</td></tr>';
+        return;
+      }
+      const webSkus = globalData ? Object.keys(globalData.stokMap || {}) : [];
+      tbody.innerHTML = mappings.map(m => {
+        const opts = ['<option value="">-- Pilih SKU Web --</option>'].concat(
+          webSkus.map(s => `<option value="${s}" ${m.web_sku === s ? 'selected' : ''}>${s} - ${(globalData.skuNameMap[s] || s)}</option>`)
+        ).join('');
+        return `
+          <tr>
+            <td class="p-2 font-bold uppercase text-[11px]">${m.platform}</td>
+            <td class="p-2 max-w-[220px] truncate" title="${m.external_name || ''}">${m.external_name || '-'}</td>
+            <td class="p-2 font-mono text-[11px]">${m.external_sku || '-'}</td>
+            <td class="p-2">
+              <select id="mpMapSku_${m.id}" class="border rounded-lg p-1 text-xs bg-white max-w-[200px]">${opts}</select>
+            </td>
+            <td class="p-2 text-center">
+              <input type="checkbox" id="mpMapSync_${m.id}" ${m.sync_stock ? 'checked' : ''} class="rounded text-indigo-600">
+            </td>
+            <td class="p-2">
+              <button type="button" onclick="saveMarketplaceMappingRow(${m.id}, this)" class="bg-slate-800 hover:bg-slate-900 text-white text-[11px] px-2.5 py-1 rounded">Simpan</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function connectMarketplace(platform) {
+      const res = await google.script.run.getMarketplaceAuthUrl(platform);
+      if (res && res.success && res.url) {
+        window.location.href = res.url;
+      } else {
+        showNotif('Konfigurasi Belum Lengkap', (res && res.message) || 'Gagal membuat link otorisasi.', 'error');
+      }
+    }
+
+    async function disconnectMarketplace(platform) {
+      if (!confirm(`Putuskan koneksi API ${platform.toUpperCase()}?`)) return;
+      const res = await google.script.run.disconnectMarketplace(platform);
+      if (res && res.success) {
+        showNotif('Terputus', res.message, 'success');
+        loadMarketplaceStatus();
+      } else {
+        showNotif('Gagal', (res && res.message) || 'Gagal memutuskan koneksi.', 'error');
+      }
+    }
+
+    async function runApiMarketplaceSync(btn) {
+      const orig = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyinkronkan...'; }
+      try {
+        const actor = currentUser ? `${currentUser.namaAsli} (${currentUser.kodeUser})` : 'Web Admin';
+        const res = await google.script.run.syncMarketplaceOrders(null, null, actor);
+        if (res && res.results) {
+          const ins = res.results.reduce((s, r) => s + (r.inserted || 0), 0);
+          const upd = res.results.reduce((s, r) => s + (r.updated || 0), 0);
+          const msg = `Order baru masuk: ${ins} | Update settlement: ${upd} | Push stok: ${res.stockPushed || 0}` +
+            (res.errors && res.errors.length ? `\nCatatan: ${res.errors.join('; ')}` : '');
+          showNotif(res.success ? 'Sinkronisasi Selesai' : 'Selesai dengan Catatan', msg, res.success ? 'success' : 'error');
+          loadDashboard(true);
+          loadMarketplaceStatus();
+        } else {
+          showNotif('Gagal Sync', (res && res.message) || 'Terjadi kesalahan saat sync.', 'error');
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+      }
+    }
+
+    async function runPushMarketplaceStock(btn) {
+      const orig = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengirim Stok...'; }
+      try {
+        const res = await google.script.run.pushMarketplaceStock(null, null);
+        if (res && res.success) {
+          showNotif('Stok Tersinkron', `${res.pushed || 0} SKU berhasil diupdate ke marketplace.`, 'success');
+        } else {
+          showNotif('Push Stok Selesai', `Berhasil: ${res.pushed || 0}. Error: ${(res.errors || []).join('; ') || res.message}`, 'error');
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+      }
+    }
+
+    async function discoverMarketplaceSkus(platform, btn) {
+      const orig = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menarik SKU...'; }
+      try {
+        const res = await google.script.run.discoverMarketplaceSkus(platform);
+        if (res && res.success) {
+          showNotif('SKU Ditarik', `${res.count || 0} produk/variasi ${platform} berhasil dimuat.`, 'success');
+          loadMarketplaceStatus();
+        } else {
+          showNotif('Gagal Tarik SKU', (res && res.message) || 'Terjadi kesalahan.', 'error');
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+      }
+    }
+
+    async function saveMarketplaceMappingRow(id, btn) {
+      const webSku = document.getElementById(`mpMapSku_${id}`)?.value || '';
+      const syncStock = document.getElementById(`mpMapSync_${id}`)?.checked || false;
+      const orig = btn ? btn.innerText : 'Simpan';
+      if (btn) { btn.disabled = true; btn.innerText = '...'; }
+      try {
+        const res = await google.script.run.saveMarketplaceMapping(id, webSku, syncStock);
+        if (res && res.success) showNotif('Tersimpan', 'Mapping SKU berhasil disimpan.', 'success');
+        else showNotif('Gagal', (res && res.message) || 'Gagal menyimpan mapping.', 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = orig; }
+      }
+    }
+
+    (function checkMarketplaceOAuthNotice() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mp_connected')) {
+        const p = params.get('mp_connected').toUpperCase();
+        setTimeout(() => showNotif('Marketplace Terhubung', `Akun toko ${p} berhasil terhubung! Silakan tarik SKU & jalankan sync.`, 'success'), 600);
+        window.history.replaceState({}, '', window.location.pathname);
+      } else if (params.get('mp_error')) {
+        setTimeout(() => showNotif('Koneksi Gagal', params.get('mp_error'), 'error'), 600);
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    })();
   </script>
 </body>
 </html>

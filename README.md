@@ -29,7 +29,17 @@ Aplikasi manajemen bisnis parfum **Fath Aura** (Keuangan/Kas, Inventory Gudang &
 4. **Bot Telegram:**
    - Notifikasi transaksi otomatis, menu tombol tanpa perlu ketik `@bot`, laporan All Time / Harian / Mingguan / Bulanan / Tahunan, Total HPP, Sisa Biaya Iklan, dan laporan harian otomatis jam 06:00 WIB.
 
-## Rencana Pengembangan Berikutnya (Saat Akun Developer Disetujui)
-- Integrasi langsung API resmi **Shopee Open Platform** (`open.shopee.com`, Seller In-house App) dan **TikTok Shop Partner Center** (`partner.tiktokshop.com`, Custom/In-house App):
-  - Penarikan order & rincian settlement/potongan admin otomatis via webhook & cron Vercel.
-  - Sinkronisasi stok otomatis antar web, Shopee, dan TikTok Shop.
+## Integrasi API Resmi Shopee & TikTok Shop
+- **Backend API & Webhook:**
+  - `api/marketplace/auth.js` — OAuth 2.0 Shopee Open Platform & TikTok Shop Partner Center + manajemen disconnect.
+  - `api/marketplace/sync.js` — Sinkronisasi order, potongan admin real (escrow/settlement), kas bersih, mapping SKU, push stok 2-arah, dan endpoint cron harian (`0 22 * * *` = 05:00 WIB).
+  - `api/marketplace/webhook.js` — Penerima webhook real-time order baru/update status dari Shopee & TikTok Shop.
+  - `lib/marketplace-shopee.js`, `lib/marketplace-tiktok.js`, `lib/marketplace-sync.js`, `lib/supabase-admin.js`.
+- **Migrasi Database:** Jalankan `supabase/marketplace_migration.sql` di Supabase SQL Editor.
+- **Vercel Environment Variables yang Diperlukan:**
+  - `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `SHOPEE_ENV` (`live` / `sandbox`)
+  - `TIKTOK_APP_KEY`, `TIKTOK_APP_SECRET`, `TIKTOK_SERVICE_ID` (opsional), `TIKTOK_ENV` (`live` / `sandbox`)
+- **Callback & Webhook URL (isi di Shopee Open Platform & TikTok Shop Partner Center):**
+  - Shopee Redirect URL: `https://<domain-vercel-anda>/api/marketplace/auth?platform=shopee`
+  - TikTok Redirect URL: `https://<domain-vercel-anda>/api/marketplace/auth?platform=tiktok`
+  - Webhook / Push URL (Shopee & TikTok): `https://<domain-vercel-anda>/api/marketplace/webhook`
