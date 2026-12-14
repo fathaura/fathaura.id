@@ -41,7 +41,8 @@ INSERT INTO settings (key, value) VALUES
   ('MP_AUTO_DEDUCT_STOCK', 'true'),
   ('MP_AUTO_STOCK_PUSH', 'true'),
   ('MP_SYNC_DAYS', '7'),
-  ('MP_LAST_CRON_LOG', '')
+  ('MP_LAST_CRON_LOG', ''),
+  ('GEMINI_API_KEY', '')
 ON CONFLICT (key) DO NOTHING;
 
 -- 3. TABEL PRODUCTS (STOK GUDANG & MASTER PARFUM)

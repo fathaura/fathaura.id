@@ -790,6 +790,22 @@
       return callMarketplaceSyncApi({ action: 'save_mapping', id, web_sku: webSku, sync_stock: syncStock });
     },
 
+    async askAiAssistant(prompt, history, includeFinance) {
+      await ensureSupabase();
+      const res = await fetch('/api/ai-assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt,
+          history: history || [],
+          includeFinance: includeFinance !== false,
+          sbUrl: sbConfig.url,
+          sbKey: sbConfig.key
+        })
+      });
+      return res.json();
+    },
+
     async getChatInitData(currentUsername) {
       const sb = await ensureSupabase();
       const [users, grpRes] = await Promise.all([

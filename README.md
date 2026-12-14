@@ -34,6 +34,7 @@ Aplikasi manajemen bisnis parfum **Fath Aura** (Keuangan/Kas, Inventory Gudang &
   - `api/marketplace/auth.js` — OAuth 2.0 Shopee Open Platform & TikTok Shop Partner Center + manajemen disconnect.
   - `api/marketplace/sync.js` — Sinkronisasi order, potongan admin real (escrow/settlement), kas bersih, mapping SKU, push stok 2-arah, dan endpoint cron harian (`0 22 * * *` = 05:00 WIB).
   - `api/marketplace/webhook.js` — Penerima webhook real-time order baru/update status dari Shopee & TikTok Shop.
+  - `api/ai-assistant.js` — Asisten AI Fath Aura (terhubung ke data stok, kas, HPP, & penjualan real-time; mendukung `GEMINI_API_KEY` opsional).
   - `lib/marketplace-shopee.js`, `lib/marketplace-tiktok.js`, `lib/marketplace-sync.js`, `lib/supabase-admin.js`.
 - **Migrasi Database:** Jalankan `supabase/marketplace_migration.sql` di Supabase SQL Editor.
 - **Vercel Environment Variables yang Diperlukan:**
