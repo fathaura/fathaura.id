@@ -4618,14 +4618,46 @@
     let aiChatHistory = [];
 
     function formatAiMarkdown(text) {
-      return String(text || '')
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/^###\s+(.+)$/gm, '<div class="font-bold text-slate-900 text-sm mt-2">$1</div>')
-        .replace(/^---$/gm, '<hr class="my-2 border-slate-200">')
+      const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const inlineFmt = s => esc(s)
+        .replace(/&lt;br\s*\/?&gt;/gi, '<br>')
         .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
         .replace(/\*(.+?)\*/g, '<i>$1</i>')
-        .replace(/`([^`]+)`/g, '<code class="bg-slate-100 px-1 py-0.5 rounded text-rose-700 font-mono text-[11px]">$1</code>')
-        .replace(/\n/g, '<br>');
+        .replace(/`([^`]+)`/g, '<code class="bg-slate-100 px-1 py-0.5 rounded text-rose-700 font-mono text-[11px]">$1</code>');
+
+      const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+      let out = [];
+      let i = 0;
+      while (i < lines.length) {
+        const line = lines[i];
+        // Markdown table block
+        if (line.trim().startsWith('|') && i + 1 < lines.length && /^\s*\|[\s:-]+\|/.test(lines[i + 1])) {
+          const headers = line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+          i += 2;
+          let rowsHtml = '';
+          while (i < lines.length && lines[i].trim().startsWith('|')) {
+            const cells = lines[i].trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+            rowsHtml += '<tr class="border-t border-slate-200">' + cells.map(c => `<td class="p-2 align-top">${inlineFmt(c)}</td>`).join('') + '</tr>';
+            i++;
+          }
+          out.push(`<div class="overflow-x-auto my-2 border border-slate-200 rounded-xl"><table class="w-full text-left text-xs bg-white"><thead class="bg-slate-100 text-slate-700"><tr>${headers.map(h => `<th class="p-2 font-bold">${inlineFmt(h)}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody></table></div>`);
+          continue;
+        }
+        if (/^#{1,3}\s+/.test(line.trim())) {
+          const title = line.trim().replace(/^#{1,3}\s+/, '');
+          out.push(`<div class="font-bold text-slate-900 text-sm mt-3 mb-1">${inlineFmt(title)}</div>`);
+        } else if (/^---+$/.test(line.trim())) {
+          out.push('<hr class="my-2.5 border-slate-200">');
+        } else if (/^[-*]\s+/.test(line.trim())) {
+          out.push(`<div class="pl-3 flex gap-1.5"><span class="text-amber-600 font-bold">•</span><span>${inlineFmt(line.trim().replace(/^[-*]\s+/, ''))}</span></div>`);
+        } else if (line.trim() === '') {
+          out.push('<div class="h-1.5"></div>');
+        } else {
+          out.push(`<div>${inlineFmt(line)}</div>`);
+        }
+        i++;
+      }
+      return out.join('');
     }
 
     function promptGenerateAiImage() {

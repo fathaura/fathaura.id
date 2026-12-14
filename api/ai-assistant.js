@@ -187,7 +187,8 @@ module.exports = async function handler(req, res) {
     ).join('\n');
 
     const systemContext =
-      `Kamu adalah Asisten AI resmi bisnis parfum "Fath Aura". Jawablah dengan bahasa Indonesia yang rapi, praktis, ringkas, dan langsung ke solusi.\n` +
+      `Kamu adalah Asisten AI resmi bisnis parfum "Fath Aura". Jawablah dengan bahasa Indonesia yang natural, ramah, jelas, dan langsung ke poin praktis seperti rekan kerja profesional.\n` +
+      `Aturan format: gunakan paragraf singkat, poin bernomor atau bullet yang rapi, dan hindari menulis tag HTML mentah seperti <br>.\n` +
       `Tanggal hari ini (WIB): ${snap.wib.day}\n` +
       `Total Stok Gudang: ${snap.totalStok} pcs | Stok di Agen: ${snap.totalStokAgen} pcs\n` +
       `Best Seller: ${snap.bestSeller ? `${snap.bestSeller.nama} (${snap.salesBySku[snap.bestSeller.sku] || 0} pcs)` : '-'}\n` +
