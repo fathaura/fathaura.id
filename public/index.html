@@ -505,6 +505,10 @@
 
           <!-- PREVIEW HASIL PARSING -->
           <div id="impPreviewWrap" class="hidden space-y-3">
+            <div id="impFeeNotice" class="hidden bg-amber-50 border border-amber-300 text-amber-900 p-3 rounded-xl text-xs">
+              <i class="fa-solid fa-circle-info text-amber-600 mr-1"></i>
+              <b>Info File Pesanan:</b> File yang diupload tidak memiliki kolom <i>Biaya Admin/Komisi</i> atau <i>Total Penghasilan/Settlement</i> (khas file Daftar Pesanan). Nilai <b>Bersih</b> sementara disamakan dengan <b>Harga Jual</b>. Untuk potongan admin &amp; uang bersih real otomatis, upload file <b>Laporan Penghasilan / Settlement</b> dari Seller Center.
+            </div>
             <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 p-3 rounded-xl text-xs">
               <div class="flex flex-wrap gap-3 text-emerald-900">
                 <span>Total Baris Valid: <b id="impValidCount">0</b></span>
@@ -3705,6 +3709,36 @@
       return wibToday;
     }
 
+    function extractTableRowsFromMatrix(matrix) {
+      if (!Array.isArray(matrix) || matrix.length === 0) return [];
+      let headerIdx = -1;
+      let bestScore = -1;
+      const limit = Math.min(matrix.length, 80);
+      for (let i = 0; i < limit; i++) {
+        const row = (matrix[i] || []).map(c => String(c || '').trim().toLowerCase());
+        const hasOrder = row.some(c => c === 'no. pesanan' || c === 'order id' || c === 'order/adjustment id' || c === 'related order id' || c === 'id pesanan' || c === 'id pesanan/penyesuaian' || c === 'id pesanan terkait');
+        if (!hasOrder) continue;
+        let score = 1;
+        if (row.some(c => c.includes('total penghasilan') || c.includes('settlement amount') || c.includes('dana dilepaskan') || c.includes('penyelesaian pembayaran'))) score += 3;
+        if (row.some(c => c.includes('nama produk') || c.includes('product name') || c.includes('lihat berdasarkan'))) score += 3;
+        if (row.some(c => c.includes('waktu pesanan') || c.includes('created time') || c.includes('order created'))) score += 2;
+        if (score > bestScore) { bestScore = score; headerIdx = i; }
+      }
+      if (headerIdx === -1) headerIdx = 0;
+      const headers = (matrix[headerIdx] || []).map((h, idx) => String(h || '').trim() || ('COL_' + idx));
+      const out = [];
+      for (let r = headerIdx + 1; r < matrix.length; r++) {
+        const arr = matrix[r] || [];
+        if (!arr.some(v => v !== '' && v !== null && v !== undefined)) continue;
+        const obj = {};
+        headers.forEach((h, cIdx) => {
+          if (!(h in obj) || obj[h] === '') obj[h] = arr[cIdx] !== undefined ? arr[cIdx] : '';
+        });
+        out.push(obj);
+      }
+      return out;
+    }
+
     function handleImportFileSelect(e) {
       const file = e.target.files[0];
       if (!file) return;
@@ -3715,10 +3749,20 @@
 
       const reader = new FileReader();
       reader.onload = function(evt) {
-        const wb = XLSX.read(evt.target.result, { type: 'array' });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const jsonRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
-        buildImportPreview(jsonRows);
+        const wb = XLSX.read(evt.target.result, { type: 'array', raw: true });
+        let bestRows = [];
+        let bestValidHint = -1;
+        wb.SheetNames.forEach(name => {
+          const ws = wb.Sheets[name];
+          const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+          const rows = extractTableRowsFromMatrix(matrix);
+          const hint = rows.filter(r => pickCol(r, ['No. Pesanan', 'Order ID', 'Order/adjustment ID', 'Related order ID'])).length;
+          if (hint > bestValidHint || (hint === bestValidHint && rows.length > bestRows.length)) {
+            bestValidHint = hint;
+            bestRows = rows;
+          }
+        });
+        buildImportPreview(bestRows);
       };
       reader.readAsArrayBuffer(file);
     }
@@ -3727,25 +3771,56 @@
       const platform = document.getElementById('impPlatform').value;
       const existingKets = new Set((globalData && globalData.transactions || []).map(t => String(t.ket || '')));
 
+      const hasSkuViewRows = jsonRows.some(r => String(pickCol(r, ['Lihat berdasarkan', 'View By']) || '').trim().toLowerCase() === 'sku');
+
       parsedImportRows = [];
       let skipped = 0;
+      let hasAnyFeeOrNetCol = false;
 
       jsonRows.forEach((row, idx) => {
+        if (hasSkuViewRows) {
+          const viewBy = String(pickCol(row, ['Lihat berdasarkan', 'View By']) || '').trim().toLowerCase();
+          if (viewBy === 'order') return;
+        }
         const statusRaw = String(pickCol(row, ['Status Pesanan', 'Order Status', 'Status']) || '').toLowerCase();
+        const orderIdRaw = String(pickCol(row, ['No. Pesanan', 'Order ID', 'Order/adjustment ID', 'ID Pesanan/Penyesuaian', 'ID pesanan terkait', 'Related order ID', 'ID Pesanan']) || '').trim();
+        if (statusRaw.includes('current order status') || orderIdRaw.toLowerCase().includes('platform unique')) {
+          return;
+        }
         if (statusRaw.includes('batal') || statusRaw.includes('cancel') || statusRaw.includes('unpaid') || statusRaw.includes('belum bayar')) {
           skipped++;
           return;
         }
 
-        const orderId = String(pickCol(row, ['No. Pesanan', 'Order ID', 'Order/adjustment ID', 'ID Pesanan']) || ('ROW-' + (idx + 1))).trim();
+        const orderId = orderIdRaw || ('ROW-' + (idx + 1));
         const rawSku = String(pickCol(row, ['Nomor Referensi SKU', 'SKU Induk', 'Seller SKU', 'SKU']) || '').trim();
         const rawName = String(pickCol(row, ['Nama Produk', 'Product Name', 'Nama Variasi', 'Variation']) || rawSku || 'Produk').trim();
         const qty = Number(pickCol(row, ['Jumlah', 'Quantity', 'Qty'])) || 1;
 
-        let kotor = Math.abs(parseMoneyVal(pickCol(row, ['Total Harga Produk', 'Subtotal Produk', 'Harga Awal', 'SKU Subtotal Before Discount', 'Order Amount', 'Total Pembayaran', 'Total Penjualan', 'Harga Produk', 'Original Price'])));
-        const netCol = Math.abs(parseMoneyVal(pickCol(row, ['Total Penghasilan', 'Total Dana yang Dilepaskan', 'Jumlah Dana yang Dilepaskan', 'Dana Dilepaskan', 'Penghasilan Bersih', 'Settlement Amount', 'Est. Order Settlement Amount', 'Total Settlement Amount', 'Net Income', 'Penghasilan'])));
-        const feeSum = sumMatchedCols(row, ['Biaya Administrasi', 'Biaya Layanan', 'Biaya Transaksi', 'Biaya Komisi', 'Biaya Proses Pesanan', 'Total Biaya', 'Platform Commission', 'Transaction Fee', 'Service Fee', 'Commission Fee', 'Seller Voucher', 'Voucher Ditanggung Penjual']);
+        // Hitung harga jual real (bukan harga coret / bukan total ongkir pembeli)
+        let kotor = 0;
+        const tikBefore = pickCol(row, ['SKU Subtotal Before Discount']);
+        const tikSellerDisc = pickCol(row, ['SKU Seller Discount']);
+        const tikAfter = pickCol(row, ['SKU Subtotal After Discount', 'Subtotal setelah diskon penjual', 'Total Pendapatan']);
+        const shSubtotal = pickCol(row, ['Subtotal Pesanan', 'Total Harga Produk', 'Subtotal Produk']);
+        const shAfterDisc = pickCol(row, ['Harga Setelah Diskon']);
 
+        if (tikBefore !== '' || tikAfter !== '') {
+          const beforeVal = Math.abs(parseMoneyVal(tikBefore));
+          const sellerDiscVal = Math.abs(parseMoneyVal(tikSellerDisc));
+          kotor = beforeVal > 0 ? Math.max(0, beforeVal - sellerDiscVal) : Math.abs(parseMoneyVal(tikAfter));
+        } else if (shSubtotal !== '') {
+          kotor = Math.abs(parseMoneyVal(shSubtotal));
+        } else if (shAfterDisc !== '') {
+          kotor = Math.abs(parseMoneyVal(shAfterDisc)) * qty;
+        } else {
+          kotor = Math.abs(parseMoneyVal(pickCol(row, ['Total Penjualan', 'Harga Produk'])));
+        }
+
+        const netCol = Math.abs(parseMoneyVal(pickCol(row, ['Total Penghasilan', 'Total Dana yang Dilepaskan', 'Jumlah Dana yang Dilepaskan', 'Dana Dilepaskan', 'Penghasilan Bersih', 'Settlement Amount', 'Est. Order Settlement Amount', 'Total Settlement Amount', 'Total settlement amount', 'Jumlah penyelesaian pembayaran', 'Estimasi jumlah penyelesaian pembayaran', 'Net Income', 'Penghasilan'])));
+        const feeSum = sumMatchedCols(row, ['Biaya Administrasi', 'Biaya Layanan', 'Biaya Transaksi', 'Biaya Komisi', 'Biaya Proses Pesanan', 'Total Biaya', 'Platform Commission', 'Transaction Fee', 'Service Fee', 'Commission Fee', 'Seller Voucher', 'Voucher Ditanggung Penjual', 'PPh 22']);
+
+        if (netCol > 0 || feeSum > 0) hasAnyFeeOrNetCol = true;
         if (kotor <= 0 && netCol <= 0) { skipped++; return; }
         let admin = 0;
         let bersih = 0;
@@ -3764,7 +3839,7 @@
           bersih = kotor;
         }
 
-        const ts = normalizeDateStr(pickCol(row, ['Waktu Pesanan Dibuat', 'Waktu Pembuatan Pesanan', 'Tanggal Pesanan', 'Tgl Pesanan', 'Order Created Time', 'Created Time', 'Created At', 'Waktu Pembayaran Dilakukan', 'Order Paid Time', 'Paid Time', 'Waktu Pesanan Selesai', 'Tanggal Transaksi', 'Order Date', 'Tanggal', 'Date']));
+        const ts = normalizeDateStr(pickCol(row, ['Waktu Pesanan Dibuat', 'Waktu Pembuatan Pesanan', 'Waktu pembuatan transaksi', 'Waktu pemesanan', 'Tanggal Pesanan', 'Tgl Pesanan', 'Order Created Time', 'Created Time', 'Created At', 'Waktu Pembayaran Dilakukan', 'Order Paid Time', 'Paid Time', 'Waktu Pesanan Selesai', 'Tanggal Transaksi', 'Order Date', 'Tanggal', 'Date']));
         const ket = `${platform} #${orderId}`;
         const isDup = Array.from(existingKets).some(k => k.includes('#' + orderId));
         if (isDup) skipped++;
@@ -3786,6 +3861,8 @@
         });
       });
 
+      const feeNoticeEl = document.getElementById('impFeeNotice');
+      if (feeNoticeEl) feeNoticeEl.classList.toggle('hidden', hasAnyFeeOrNetCol || parsedImportRows.length === 0);
       document.getElementById('impSkipCount').innerText = skipped;
       document.getElementById('impPreviewWrap').classList.remove('hidden');
       renderImportPreviewTable();
