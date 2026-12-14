@@ -356,7 +356,7 @@
       });
 
       const agentsList = (agRes.data || []).map(a => ({
-        kode: a.kode, nama: a.nama, hp: a.hp || '-', area: a.area || '-', status: a.status || 'Aktif'
+        id: a.id, kode: a.kode, nama: a.nama, hp: a.hp || '-', area: a.area || '-', status: a.status || 'Aktif'
       }));
 
       const agentStockBySku = {};
@@ -366,7 +366,7 @@
         agentStockBySku[s.sku] = (agentStockBySku[s.sku] || 0) + sisa;
         totalStokAgen += sisa;
         return {
-          agen: s.agen, sku: s.sku, varian: s.varian || skuNameMap[s.sku] || s.sku,
+          id: s.id, agen: s.agen, sku: s.sku, varian: s.varian || skuNameMap[s.sku] || s.sku,
           dibawa: Number(s.dibawa) || 0, terjual: Number(s.terjual) || 0, sisa,
           updated: s.updated_at ? getWibParts(new Date(s.updated_at)).timestamp : '-'
         };
@@ -405,7 +405,7 @@
         }
 
         return {
-          timestamp: t.tx_timestamp, date: t.tx_date, month: t.tx_month, year: t.tx_year,
+          id: t.id, timestamp: t.tx_timestamp, date: t.tx_date, month: t.tx_month, year: t.tx_year,
           user: t.user_label, jenis, sku: t.sku, channel: t.channel, qty, kotor, admin, bersih, ket: t.ket || ''
         };
       });
@@ -523,9 +523,87 @@
       const sb = await ensureSupabase();
       const { data } = await sb.from('transactions').select('*').order('id', { ascending: false }).limit(500);
       return (data || []).map(t => ({
-        timestamp: t.tx_timestamp, user: t.user_label, jenis: t.jenis, sku: t.sku, channel: t.channel,
+        id: t.id, timestamp: t.tx_timestamp, user: t.user_label, jenis: t.jenis, sku: t.sku, channel: t.channel,
         qty: Number(t.qty) || 0, kotor: Number(t.kotor) || 0, admin: Number(t.admin) || 0, bersih: Number(t.bersih) || 0, ket: t.ket || ''
       }));
+    },
+
+    // ========================================================================
+    // SUPER ADMIN CRUD (EDIT & HAPUS LOG, PRODUK, AGEN, STOK AGEN, USER)
+    // ========================================================================
+    async updateTransactionLog(id, updates, actorName, actorRole) {
+      const sb = await ensureSupabase();
+      const { error } = await sb.from('transactions').update({
+        jenis: updates.jenis,
+        sku: updates.sku || '-',
+        channel: updates.channel || '-',
+        qty: Number(updates.qty) || 0,
+        kotor: Number(updates.kotor) || 0,
+        admin: Number(updates.admin) || 0,
+        bersih: Number(updates.bersih) || 0,
+        ket: updates.ket || ''
+      }).eq('id', id);
+      if (error) return { success: false, message: error.message };
+      await recordAuditLog(sb, actorName, actorRole, 'EDIT_LOG_TRANSAKSI', `Edit Log ID #${id}: ${updates.jenis}, Ket: ${updates.ket || '-'}`);
+      return { success: true, message: 'Log transaksi berhasil diperbarui!' };
+    },
+
+    async deleteTransactionLog(id, actorName, actorRole) {
+      const sb = await ensureSupabase();
+      const { error } = await sb.from('transactions').delete().eq('id', id);
+      if (error) return { success: false, message: error.message };
+      await recordAuditLog(sb, actorName, actorRole, 'DELETE_LOG_TRANSAKSI', `Hapus Log ID #${id}`);
+      return { success: true, message: 'Log transaksi berhasil dihapus!' };
+    },
+
+    async deleteProductMaster(sku, actorName, actorRole) {
+      const sb = await ensureSupabase();
+      const { error } = await sb.from('products').delete().eq('sku', sku);
+      if (error) return { success: false, message: error.message };
+      await recordAuditLog(sb, actorName, actorRole, 'DELETE_PRODUK', `Hapus produk SKU: ${sku}`);
+      return { success: true, message: `Produk ${sku} berhasil dihapus!` };
+    },
+
+    async deleteAgentMaster(id, nama, actorName, actorRole) {
+      const sb = await ensureSupabase();
+      const { error } = await sb.from('agents').delete().eq('id', id);
+      if (error) return { success: false, message: error.message };
+      await recordAuditLog(sb, actorName, actorRole, 'DELETE_AGEN', `Hapus agen: ${nama}`);
+      return { success: true, message: `Agen ${nama} berhasil dihapus!` };
+    },
+
+    async updateAgentStockRow(id, updates, actorName, actorRole) {
+      const sb = await ensureSupabase();
+      const dibawa = Number(updates.dibawa) || 0;
+      const terjual = Number(updates.terjual) || 0;
+      const sisa = dibawa - terjual;
+      const { error } = await sb.from('agent_stock').update({
+        dibawa, terjual, sisa, updated_at: new Date().toISOString()
+      }).eq('id', id);
+      if (error) return { success: false, message: error.message };
+      await recordAuditLog(sb, actorName, actorRole, 'EDIT_STOK_AGEN', `Edit Stok Agen ID #${id}: Dibawa=${dibawa}, Terjual=${terjual}, Sisa=${sisa}`);
+      return { success: true, message: 'Stok agen berhasil diperbarui!' };
+    },
+
+    async deleteAgentStockRow(id, actorName, actorRole) {
+      const sb = await ensureSupabase();
+      const { error } = await sb.from('agent_stock').delete().eq('id', id);
+      if (error) return { success: false, message: error.message };
+      await recordAuditLog(sb, actorName, actorRole, 'DELETE_STOK_AGEN', `Hapus baris Stok Agen ID #${id}`);
+      return { success: true, message: 'Data stok agen berhasil dihapus!' };
+    },
+
+    async deleteUserAccount(username, actorName, actorRole) {
+      const sb = await ensureSupabase();
+      const { error } = await sb.from('users').delete().eq('username', username);
+      if (error) return { success: false, message: error.message };
+      await recordAuditLog(sb, actorName, actorRole, 'DELETE_USER', `Hapus user: ${username}`);
+      return { success: true, message: `User ${username} berhasil dihapus!` };
+    },
+
+    async sendDailyReportTelegram(targetDate) {
+      await ensureSupabase();
+      return callTelegramApi({ action: 'sendDailyReport', date: targetDate || '' });
     },
 
     async getAuditLogs() {

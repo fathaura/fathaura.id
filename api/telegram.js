@@ -14,9 +14,10 @@ function escapeTgHtml(str) {
     .replace(/>/g, '&gt;');
 }
 
-function getWibNow() {
+function getWibNow(offsetDays) {
   const now = new Date();
-  const wib = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  const shiftMs = (7 * 60 * 60 * 1000) + ((offsetDays || 0) * 86400000);
+  const wib = new Date(now.getTime() + shiftMs);
   const iso = wib.toISOString();
   return {
     day: iso.slice(0, 10),
@@ -41,7 +42,8 @@ function getBotInlineKeyboard() {
         { text: '🤝 Stok Agen', callback_data: 'cb_agen' }
       ],
       [
-        { text: '🔥 Rekap Terjual', callback_data: 'cb_terjual' }
+        { text: '🔥 Rekap Terjual', callback_data: 'cb_terjual' },
+        { text: '📋 Daily Detail', callback_data: 'cb_daily' }
       ]
     ]
   };
@@ -178,11 +180,80 @@ function buildPeriodReportText(d, periodType) {
   return msg;
 }
 
+function buildDetailedDailyReport(d, targetDay) {
+  const dayStr = targetDay || d.wib.day;
+  let totalPcs = 0, totalKotor = 0, totalAdmin = 0, totalBersih = 0;
+  const bySku = {};
+  const byChannel = {};
+
+  d.transactions.forEach(t => {
+    if (t.tx_date !== dayStr) return;
+    if (t.jenis !== 'Penjualan Masuk' && t.jenis !== 'Penjualan Agen') return;
+
+    const qty = Number(t.qty) || 0;
+    const kotor = Number(t.kotor) || 0;
+    const admin = Number(t.admin) || 0;
+    const bersih = Number(t.bersih) || 0;
+    const sku = t.sku || '-';
+    const ch = t.channel && t.channel !== '-' ? t.channel : 'Offline Store';
+
+    totalPcs += qty;
+    totalKotor += kotor;
+    totalAdmin += admin;
+    totalBersih += bersih;
+
+    if (!bySku[sku]) bySku[sku] = { pcs: 0, kotor: 0, bersih: 0 };
+    bySku[sku].pcs += qty;
+    bySku[sku].kotor += kotor;
+    bySku[sku].bersih += bersih;
+
+    if (!byChannel[ch]) byChannel[ch] = { pcs: 0, kotor: 0, bersih: 0 };
+    byChannel[ch].pcs += qty;
+    byChannel[ch].kotor += kotor;
+    byChannel[ch].bersih += bersih;
+  });
+
+  let msg = `<b>🌅 DAILY REPORT PENJUALAN FATH AURA</b>\n` +
+    `📅 Tanggal: <b>${dayStr}</b>\n` +
+    `━━━━━━━━━━━━━━━━━━\n` +
+    `🛍️ <b>Total Terjual:</b> ${totalPcs} pcs\n` +
+    `💰 <b>Omzet Kotor:</b> Rp ${totalKotor.toLocaleString('id-ID')}\n` +
+    `📉 <b>Potongan Admin:</b> Rp ${totalAdmin.toLocaleString('id-ID')}\n` +
+    `✅ <b>Penjualan Bersih:</b> Rp ${totalBersih.toLocaleString('id-ID')}\n\n`;
+
+  msg += `<b>🧪 DETAIL VARIAN TERJUAL:</b>\n`;
+  const skuKeys = Object.keys(bySku);
+  if (skuKeys.length === 0) {
+    msg += `• Tidak ada penjualan varian pada tanggal ini.\n`;
+  } else {
+    skuKeys.forEach(s => {
+      const nama = escapeTgHtml(d.skuNameMap[s] || s);
+      msg += `• <b>${nama}</b>: ${bySku[s].pcs} pcs — Rp ${bySku[s].kotor.toLocaleString('id-ID')}\n`;
+    });
+  }
+
+  msg += `\n<b>🏪 DETAIL CHANNEL (MARKETPLACE / OFFLINE):</b>\n`;
+  const chKeys = Object.keys(byChannel);
+  if (chKeys.length === 0) {
+    msg += `• Belum ada transaksi channel.\n`;
+  } else {
+    chKeys.forEach(c => {
+      const tag = (c.toLowerCase().includes('offline') || c.toLowerCase().includes('agen')) ? '🏠' : '🛒';
+      msg += `${tag} <b>${escapeTgHtml(c)}</b>: ${byChannel[c].pcs} pcs — Rp ${byChannel[c].kotor.toLocaleString('id-ID')} (Bersih: Rp ${byChannel[c].bersih.toLocaleString('id-ID')})\n`;
+    });
+  }
+
+  msg += `\n🏦 <b>Saldo Kas Bersih:</b> Rp ${Number(d.kasBersih).toLocaleString('id-ID')}\n` +
+    `📦 <b>Sisa Stok Gudang:</b> ${d.totalStok} pcs`;
+  return msg;
+}
+
 async function buildReply(supabase, cmd) {
   const d = await getAggregatedData(supabase);
   if (cmd === '/start' || cmd === '/help' || cmd === '/menu') {
     return '<b>🌟 FATH AURA BOT MONITOR</b>\n\nSilakan langsung klik tombol menu di bawah ini:';
   }
+  if (cmd === '/daily') return buildDetailedDailyReport(d, d.wib.day);
   if (cmd === '/harian') return buildPeriodReportText(d, 'harian');
   if (cmd === '/bulanan') return buildPeriodReportText(d, 'bulanan');
   if (cmd === '/tahunan') return buildPeriodReportText(d, 'tahunan');
@@ -244,6 +315,22 @@ async function sendTg(token, chatId, text, replyMarkup) {
 }
 
 module.exports = async function handler(req, res) {
+  // Cron otomatis jam 06:00 WIB (23:00 UTC)
+  if (req.method === 'GET' && req.query && req.query.cron === 'daily') {
+    const supabase = getSupabaseClient(null);
+    if (!supabase) return res.status(200).json({ ok: false, error: 'Missing Supabase env' });
+    const settings = await getSettingsMap(supabase);
+    const token = String(settings.TELEGRAM_BOT_TOKEN || '').trim();
+    const chatId = String(settings.TELEGRAM_CHAT_ID || '').trim();
+    if (!token || !chatId) return res.status(200).json({ ok: false, error: 'Missing Telegram settings' });
+
+    const d = await getAggregatedData(supabase);
+    const yesterday = getWibNow(-1).day;
+    const report = buildDetailedDailyReport(d, yesterday);
+    const tgRes = await sendTg(token, chatId, report, getBotInlineKeyboard());
+    return res.status(200).json({ ok: Boolean(tgRes.ok), date: yesterday });
+  }
+
   if (req.method !== 'POST') {
     return res.status(200).json({ ok: true, service: 'Fath Aura Telegram Bot API' });
   }
@@ -286,6 +373,14 @@ module.exports = async function handler(req, res) {
         const json = await r.json();
         return res.status(200).json({ success: Boolean(json.ok), message: json.ok ? `Webhook aktif ke: ${webhookUrl}` : json.description });
       }
+      if (body.action === 'sendDailyReport') {
+        if (!defaultChatId) return res.status(200).json({ success: false, message: 'Chat ID belum diisi.' });
+        const d = await getAggregatedData(supabase);
+        const target = body.date || d.wib.day;
+        const msg = buildDetailedDailyReport(d, target);
+        const tgRes = await sendTg(token, defaultChatId, msg, getBotInlineKeyboard());
+        return res.status(200).json({ success: Boolean(tgRes.ok), message: tgRes.ok ? `Daily Report (${target}) berhasil dikirim!` : tgRes.description });
+      }
       if (body.action === 'status') {
         const r = await fetch(`https://api.telegram.org/bot${token}/getWebhookInfo`);
         const json = await r.json();
@@ -314,7 +409,8 @@ module.exports = async function handler(req, res) {
         cb_lap_tahunan: '/tahunan',
         cb_stok: '/stok',
         cb_agen: '/agen',
-        cb_terjual: '/terjual'
+        cb_terjual: '/terjual',
+        cb_daily: '/daily'
       };
       const cmd = map[cbq.data] || '/menu';
       const reply = await buildReply(supabase, cmd);

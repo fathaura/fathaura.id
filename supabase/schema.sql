@@ -134,8 +134,18 @@ CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions (tx_date);
 CREATE INDEX IF NOT EXISTS idx_tx_month ON transactions (tx_month);
 CREATE INDEX IF NOT EXISTS idx_chat_room ON chat_messages (room_id, id);
 
--- Aktifkan Realtime untuk chat_messages
-ALTER PUBLICATION supabase_realtime ADD TABLE chat_messages;
+-- Aktifkan Realtime untuk chat_messages (aman jika dijalankan berulang)
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE chat_messages;
+EXCEPTION WHEN duplicate_object THEN
+  NULL;
+END $$;
+
+-- Pastikan izin akses schema & tabel untuk anon / authenticated
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
 
 -- Kebijakan akses (RLS dimatikan agar langsung jalan dengan anon key seperti GAS,
 -- atau bisa Anda perketat nanti menggunakan Supabase Auth)

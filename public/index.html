@@ -204,17 +204,19 @@
           </button>
         </div>
 
-        <!-- FILTER PERIODE PENJUALAN (HARIAN / BULANAN / TAHUNAN / ALL TIME) -->
+        <!-- FILTER PERIODE PENJUALAN (HARIAN / MINGGUAN / BULANAN / TAHUNAN / ALL TIME) -->
         <div class="bg-white p-3.5 rounded-xl border shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="text-xs font-bold text-slate-600 mr-1"><i class="fa-solid fa-calendar-days text-amber-500"></i> Filter Periode:</span>
             <button onclick="setDashPeriod('harian')" id="btnPeriod-harian" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition">Harian</button>
+            <button onclick="setDashPeriod('mingguan')" id="btnPeriod-mingguan" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition">Mingguan</button>
             <button onclick="setDashPeriod('bulanan')" id="btnPeriod-bulanan" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition">Bulanan</button>
             <button onclick="setDashPeriod('tahunan')" id="btnPeriod-tahunan" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition">Tahunan</button>
             <button onclick="setDashPeriod('all')" id="btnPeriod-all" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition">All Time</button>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <input type="date" id="pickDay" onchange="applyDashboardPeriod()" class="hidden border rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-amber-500">
+            <input type="week" id="pickWeek" onchange="applyDashboardPeriod()" class="hidden border rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-amber-500">
             <input type="month" id="pickMonth" onchange="applyDashboardPeriod()" class="hidden border rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-amber-500">
             <select id="pickYear" onchange="applyDashboardPeriod()" class="hidden border rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-amber-500"></select>
             <span id="lblActivePeriod" class="text-xs font-bold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-100">All Time</span>
@@ -249,34 +251,14 @@
               <span class="text-[10px] text-sky-300 block">Di Agen: <b id="mAllStokAgen">0 pcs</b></span>
             </div>
             <div class="bg-indigo-900/50 border border-indigo-700/50 p-3 rounded-xl text-right">
-              <span class="text-[10px] text-amber-300 uppercase font-semibold block">Terjual (<span id="lblTerjualPeriod">All</span>)</span>
+              <span class="text-[10px] text-amber-300 uppercase font-semibold block">Terjual (<span id="lblTerjualPeriod">All Time</span>)</span>
               <span class="text-lg font-bold text-amber-400" id="mPeriodPcsTerjual">0 pcs</span>
-              <span class="text-[10px] text-slate-300 block">All Time: <b id="mAllPcsTerjual">0 pcs</b></span>
+              <span id="mAllPcsSub" class="hidden text-[10px] text-slate-300 block">All Time: <b id="mAllPcsTerjual">0 pcs</b></span>
             </div>
           </div>
         </div>
 
-        <!-- RINGKASAN PERIODE TERPILIH -->
-        <div class="finance-only grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div class="bg-white p-3.5 rounded-xl border-l-4 border-amber-500 shadow-sm">
-            <p class="text-[11px] text-slate-500 font-semibold">Omzet Kotor (<span class="period-tag">All</span>)</p>
-            <p class="text-lg font-black text-slate-800 mt-0.5" id="pOmzet">Rp 0</p>
-          </div>
-          <div class="bg-white p-3.5 rounded-xl border-l-4 border-emerald-500 shadow-sm">
-            <p class="text-[11px] text-slate-500 font-semibold">Penjualan Bersih (<span class="period-tag">All</span>)</p>
-            <p class="text-lg font-black text-emerald-600 mt-0.5" id="pBersih">Rp 0</p>
-          </div>
-          <div class="bg-white p-3.5 rounded-xl border-l-4 border-rose-500 shadow-sm">
-            <p class="text-[11px] text-slate-500 font-semibold">Pengeluaran (<span class="period-tag">All</span>)</p>
-            <p class="text-lg font-black text-rose-600 mt-0.5" id="pPengeluaran">Rp 0</p>
-          </div>
-          <div class="bg-white p-3.5 rounded-xl border-l-4 border-indigo-500 shadow-sm">
-            <p class="text-[11px] text-slate-500 font-semibold">Laba Bersih Periode</p>
-            <p class="text-lg font-black text-indigo-700 mt-0.5" id="pNetFlow">Rp 0</p>
-          </div>
-        </div>
-
-        <!-- METRIK KEUANGAN LENGKAP (HARIAN, BULANAN, TAHUNAN, ALL TIME) -->
+        <!-- METRIK KEUANGAN LENGKAP (HARIAN, MINGGUAN, BULANAN, TAHUNAN, ALL TIME) -->
         <div class="finance-only grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white p-4 rounded-xl border shadow-sm space-y-2">
             <div class="flex justify-between items-center">
@@ -354,6 +336,15 @@
             </div>
           </div>
           <div id="gridStokVarian" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm"></div>
+        </div>
+
+        <!-- GRAFIK GARIS PENJUALAN (TOTAL NOMINAL, TOTAL PCS & VARIAN) -->
+        <div class="bg-white p-4 rounded-xl border shadow-sm space-y-2">
+          <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-1">
+            <h3 class="text-xs font-bold text-slate-700"><i class="fa-solid fa-chart-line text-amber-500"></i> Grafik Garis Penjualan: Total Nominal (Rp), Total Pcs & Varian (<span class="period-tag">All Time</span>)</h3>
+            <span class="text-[10px] text-slate-400">Otomatis mengikuti filter Harian / Mingguan / Bulanan / Tahunan / All Time</span>
+          </div>
+          <div class="h-64"><canvas id="chartSalesLine"></canvas></div>
         </div>
 
         <!-- CHARTS -->
@@ -524,6 +515,7 @@
                   <th class="p-3">Total Stok</th>
                   <th class="p-3">Laku Terjual</th>
                   <th class="p-3">Status</th>
+                  <th class="p-3 superadmin-only hidden">Aksi</th>
                 </tr>
               </thead>
               <tbody id="invVarianTbody" class="divide-y divide-slate-100"></tbody>
@@ -550,6 +542,7 @@
                   <th class="p-3">Terjual</th>
                   <th class="p-3">Sisa di Agen</th>
                   <th class="p-3">Update Terakhir</th>
+                  <th class="p-3 superadmin-only hidden">Aksi</th>
                 </tr>
               </thead>
               <tbody id="invAgenTbody" class="divide-y divide-slate-100"></tbody>
@@ -609,6 +602,7 @@
                   <th class="p-3">Harga Offline</th>
                   <th class="p-3">Harga Shopee</th>
                   <th class="p-3">Stok Total</th>
+                  <th class="p-3 superadmin-only hidden">Aksi</th>
                 </tr>
               </thead>
               <tbody id="dbProdukTbody" class="divide-y divide-slate-100"></tbody>
@@ -632,6 +626,7 @@
                   <th class="p-3">Area / Kota</th>
                   <th class="p-3">Status</th>
                   <th class="p-3">Stok Dibawa Saat Ini</th>
+                  <th class="p-3 superadmin-only hidden">Aksi</th>
                 </tr>
               </thead>
               <tbody id="dbAgenTbody" class="divide-y divide-slate-100"></tbody>
@@ -712,6 +707,7 @@
                   <th class="p-3 finance-only">Fee Admin</th>
                   <th class="p-3 finance-only">Kas Bersih</th>
                   <th class="p-3">Keterangan</th>
+                  <th class="p-3 superadmin-only hidden">Aksi</th>
                 </tr>
               </thead>
               <tbody id="logsTbody" class="divide-y divide-slate-100">
@@ -834,10 +830,13 @@
                   <button type="button" onclick="handleCheckTgStatus()" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg">
                     <i class="fa-solid fa-circle-info"></i> Cek Status Bot
                   </button>
+                  <button type="button" onclick="handleSendDailyReport()" class="bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-bold px-3 py-2 rounded-lg">
+                    <i class="fa-solid fa-clock"></i> Kirim Daily Report Sekarang
+                  </button>
                 </div>
                 <p class="text-[10px] text-sky-800 leading-relaxed">
-                  Perintah Bot Telegram: <code>/laporan</code>, <code>/stok</code>, <code>/agen</code>, <code>/terjual</code>, <code>/chatid</code>.
-                  Jika Webhook tidak merespons di grup, gunakan <b>Aktifkan Mode Polling</b> (otomatis cek & balas perintah tiap 1 menit).
+                  Perintah Bot Telegram: <code>/laporan</code>, <code>/daily</code>, <code>/stok</code>, <code>/agen</code>, <code>/terjual</code>.
+                  Report harian detail (varian, nominal, pcs, marketplace/offline) otomatis terkirim setiap <b>jam 06:00 pagi WIB</b>.
                 </p>
               </div>
 
@@ -902,6 +901,7 @@
                       <th class="p-2">Nama Asli</th>
                       <th class="p-2">Username</th>
                       <th class="p-2">Role</th>
+                      <th class="p-2 superadmin-only hidden">Aksi</th>
                     </tr>
                   </thead>
                   <tbody id="usersTbody" class="divide-y"></tbody>
@@ -1086,6 +1086,158 @@
         </div>
       </section>
 
+      <!-- MODAL EDIT LOG TRANSAKSI (SUPER ADMIN) -->
+      <div id="modalEditLog" class="fixed inset-0 bg-slate-900/60 z-[96] hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-3 text-xs">
+          <div class="flex justify-between items-center border-b pb-2">
+            <h3 class="font-bold text-sm text-slate-800"><i class="fa-solid fa-pen-to-square text-amber-500"></i> Edit Log Transaksi</h3>
+            <button type="button" onclick="document.getElementById('modalEditLog').classList.add('hidden')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-base"></i></button>
+          </div>
+          <form onsubmit="submitEditLog(event)" class="space-y-2.5">
+            <input type="hidden" id="editLogId">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">Jenis Aksi</label>
+                <input type="text" id="editLogJenis" required class="w-full border rounded-lg p-2">
+              </div>
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">SKU</label>
+                <input type="text" id="editLogSku" class="w-full border rounded-lg p-2">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">Channel / Agen</label>
+                <input type="text" id="editLogChannel" class="w-full border rounded-lg p-2">
+              </div>
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">Qty (Pcs)</label>
+                <input type="number" id="editLogQty" class="w-full border rounded-lg p-2">
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">Kotor (Rp)</label>
+                <input type="number" id="editLogKotor" class="w-full border rounded-lg p-2">
+              </div>
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">Admin (Rp)</label>
+                <input type="number" id="editLogAdmin" class="w-full border rounded-lg p-2">
+              </div>
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">Bersih (Rp)</label>
+                <input type="number" id="editLogBersih" class="w-full border rounded-lg p-2">
+              </div>
+            </div>
+            <div>
+              <label class="font-semibold text-slate-600 block mb-1">Keterangan</label>
+              <input type="text" id="editLogKet" class="w-full border rounded-lg p-2">
+            </div>
+            <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-2.5 rounded-lg">Simpan Perubahan Log</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- MODAL EDIT PRODUK & STOK (SUPER ADMIN) -->
+      <div id="modalEditProduct" class="fixed inset-0 bg-slate-900/60 z-[96] hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-3 text-xs">
+          <div class="flex justify-between items-center border-b pb-2">
+            <h3 class="font-bold text-sm text-slate-800"><i class="fa-solid fa-bottle-droplet text-amber-500"></i> Edit Produk & Stok</h3>
+            <button type="button" onclick="document.getElementById('modalEditProduct').classList.add('hidden')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-base"></i></button>
+          </div>
+          <form onsubmit="submitEditProduct(event)" class="space-y-2.5">
+            <div>
+              <label class="font-semibold text-slate-600 block mb-1">Kode SKU</label>
+              <input type="text" id="editProdSku" readonly class="w-full border rounded-lg p-2 bg-slate-100 font-mono">
+            </div>
+            <div>
+              <label class="font-semibold text-slate-600 block mb-1">Nama Varian</label>
+              <input type="text" id="editProdNama" required class="w-full border rounded-lg p-2">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">Stok Gudang (Pcs)</label>
+                <input type="number" id="editProdStok" required class="w-full border rounded-lg p-2">
+              </div>
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">HPP / Modal (Rp)</label>
+                <input type="number" id="editProdHpp" required class="w-full border rounded-lg p-2">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">Ukuran</label>
+                <input type="text" id="editProdUkuran" class="w-full border rounded-lg p-2">
+              </div>
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">Kategori</label>
+                <input type="text" id="editProdKategori" class="w-full border rounded-lg p-2">
+              </div>
+            </div>
+            <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-2.5 rounded-lg">Simpan Produk</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- MODAL EDIT AGEN (SUPER ADMIN) -->
+      <div id="modalEditAgent" class="fixed inset-0 bg-slate-900/60 z-[96] hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-3 text-xs">
+          <div class="flex justify-between items-center border-b pb-2">
+            <h3 class="font-bold text-sm text-slate-800"><i class="fa-solid fa-address-book text-indigo-500"></i> Edit Data Agen</h3>
+            <button type="button" onclick="document.getElementById('modalEditAgent').classList.add('hidden')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-base"></i></button>
+          </div>
+          <form onsubmit="submitEditAgent(event)" class="space-y-2.5">
+            <div>
+              <label class="font-semibold text-slate-600 block mb-1">Nama Agen</label>
+              <input type="text" id="editAgenNama" readonly class="w-full border rounded-lg p-2 bg-slate-100">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">No. HP / WA</label>
+                <input type="text" id="editAgenHp" class="w-full border rounded-lg p-2">
+              </div>
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">Area / Kota</label>
+                <input type="text" id="editAgenArea" class="w-full border rounded-lg p-2">
+              </div>
+            </div>
+            <div>
+              <label class="font-semibold text-slate-600 block mb-1">Status</label>
+              <select id="editAgenStatus" class="w-full border rounded-lg p-2 bg-white">
+                <option value="Aktif">Aktif</option>
+                <option value="Nonaktif">Nonaktif</option>
+              </select>
+            </div>
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-lg">Simpan Agen</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- MODAL EDIT STOK AGEN (SUPER ADMIN) -->
+      <div id="modalEditAgentStock" class="fixed inset-0 bg-slate-900/60 z-[96] hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-3 text-xs">
+          <div class="flex justify-between items-center border-b pb-2">
+            <h3 class="font-bold text-sm text-slate-800"><i class="fa-solid fa-handshake text-indigo-500"></i> Edit Stok di Agen</h3>
+            <button type="button" onclick="document.getElementById('modalEditAgentStock').classList.add('hidden')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-base"></i></button>
+          </div>
+          <form onsubmit="submitEditAgentStock(event)" class="space-y-2.5">
+            <input type="hidden" id="editSaId">
+            <p id="editSaTitle" class="font-bold text-indigo-700">-</p>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">Total Dibawa (Pcs)</label>
+                <input type="number" id="editSaDibawa" required class="w-full border rounded-lg p-2">
+              </div>
+              <div>
+                <label class="font-semibold text-slate-600 block mb-1">Terjual (Pcs)</label>
+                <input type="number" id="editSaTerjual" required class="w-full border rounded-lg p-2">
+              </div>
+            </div>
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-lg">Simpan Stok Agen</button>
+          </form>
+        </div>
+      </div>
+
     </main>
 
     <!-- MOBILE BOTTOM NAVIGATION (FIXED & RAPI DI HP) -->
@@ -1128,6 +1280,11 @@
     let dynamicPlatforms = ['Shopee', 'TikTok Shop', 'Tokopedia', 'Offline Store'];
     let logCurrentPage = 1;
     const LOG_PAGE_SIZE = 15;
+
+    function isSuperAdmin() {
+      const r = currentUser ? String(currentUser.role || '').trim().toLowerCase() : '';
+      return r === 'super admin' || r === 'admin';
+    }
 
     function isAdminInventory() {
       return currentUser && String(currentUser.role || '').trim().toLowerCase() === 'admin inventory';
@@ -1201,6 +1358,9 @@
 
       document.querySelectorAll('.finance-only').forEach(el => {
         el.classList.remove('hidden');
+      });
+      document.querySelectorAll('.superadmin-only').forEach(el => {
+        el.classList.toggle('hidden', !isSuperAdmin());
       });
 
       const selTxJenis = document.getElementById('txJenis');
@@ -1365,6 +1525,28 @@
     // ========================================================================
     // DASHBOARD & FILTER PERIODE (HARIAN / BULANAN / TAHUNAN / ALL TIME)
     // ========================================================================
+    let chartSalesLineInstance = null;
+
+    function getIsoWeekString(d) {
+      const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+      const dayNum = date.getUTCDay() || 7;
+      date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+      const weekNo = Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
+      return `${date.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+    }
+
+    function getIsoWeekRange(weekStr) {
+      const parts = String(weekStr || '').split('-W');
+      if (parts.length !== 2) return null;
+      const y = Number(parts[0]), w = Number(parts[1]);
+      const jan4 = new Date(Date.UTC(y, 0, 4));
+      const day = jan4.getUTCDay() || 7;
+      const mon = new Date(jan4.getTime() + ((w - 1) * 7 + (1 - day)) * 86400000);
+      const sun = new Date(mon.getTime() + 6 * 86400000);
+      return { start: mon.toISOString().slice(0, 10), end: sun.toISOString().slice(0, 10) };
+    }
+
     function initPeriodPickers() {
       const now = new Date();
       const yyyy = now.getFullYear();
@@ -1372,6 +1554,7 @@
       const dd = String(now.getDate()).padStart(2, '0');
 
       document.getElementById('pickDay').value = `${yyyy}-${mm}-${dd}`;
+      document.getElementById('pickWeek').value = getIsoWeekString(now);
       document.getElementById('pickMonth').value = `${yyyy}-${mm}`;
 
       const selYear = document.getElementById('pickYear');
@@ -1396,6 +1579,7 @@
       }
 
       document.getElementById('pickDay').classList.toggle('hidden', period !== 'harian');
+      document.getElementById('pickWeek').classList.toggle('hidden', period !== 'mingguan');
       document.getElementById('pickMonth').classList.toggle('hidden', period !== 'bulanan');
       document.getElementById('pickYear').classList.toggle('hidden', period !== 'tahunan');
 
@@ -1471,10 +1655,13 @@
       let label = 'All Time';
       let tag = 'All Time';
       const pickDay = document.getElementById('pickDay').value;
+      const pickWeek = document.getElementById('pickWeek').value;
+      const weekRange = getIsoWeekRange(pickWeek);
       const pickMonth = document.getElementById('pickMonth').value;
       const pickYear = document.getElementById('pickYear').value;
 
       if (activePeriod === 'harian') { label = 'Harian: ' + pickDay; tag = pickDay; }
+      if (activePeriod === 'mingguan' && weekRange) { label = `Mingguan: ${weekRange.start} s/d ${weekRange.end}`; tag = pickWeek; }
       if (activePeriod === 'bulanan') { label = 'Bulanan: ' + pickMonth; tag = pickMonth; }
       if (activePeriod === 'tahunan') { label = 'Tahunan: ' + pickYear; tag = pickYear; }
 
@@ -1482,14 +1669,19 @@
       document.getElementById('lblTerjualPeriod').innerText = tag;
       document.querySelectorAll('.period-tag').forEach(el => el.innerText = tag);
 
+      const subAllEl = document.getElementById('mAllPcsSub');
+      if (subAllEl) subAllEl.classList.toggle('hidden', activePeriod === 'all');
+
       let pOmzet = 0, pBersih = 0, pPengeluaran = 0, pAdmin = 0, pModal = 0, pPcs = 0;
       const pAdminByPlat = {};
       const pSalesBySku = {};
       for (let sku in globalData.stokMap) pSalesBySku[sku] = 0;
 
+      const filteredSalesTxs = [];
       txs.forEach(t => {
         let match = true;
         if (activePeriod === 'harian') match = (t.date === pickDay);
+        else if (activePeriod === 'mingguan' && weekRange) match = (t.date >= weekRange.start && t.date <= weekRange.end);
         else if (activePeriod === 'bulanan') match = (t.month === pickMonth);
         else if (activePeriod === 'tahunan') match = (t.year === pickYear);
         if (!match) return;
@@ -1499,6 +1691,7 @@
           pBersih += t.bersih;
           pAdmin += t.admin;
           pPcs += t.qty;
+          filteredSalesTxs.push(t);
           if (t.channel && t.channel !== '-') {
             pAdminByPlat[t.channel] = (pAdminByPlat[t.channel] || 0) + t.admin;
           }
@@ -1512,10 +1705,6 @@
         }
       });
 
-      document.getElementById('pOmzet').innerText = formatKasRp(pOmzet);
-      document.getElementById('pBersih').innerText = formatKasRp(pBersih);
-      document.getElementById('pPengeluaran').innerText = formatKasRp(pPengeluaran);
-      document.getElementById('pNetFlow').innerText = formatKasRp(pBersih - pPengeluaran);
       document.getElementById('mPeriodPcsTerjual').innerText = pPcs + ' pcs';
       document.getElementById('mTotalAdmin').innerText = formatRp(pAdmin);
 
@@ -1527,7 +1716,100 @@
 
       renderAdminPlatformGrid(pAdminByPlat);
       renderStokVarianGrid(globalData, pSalesBySku);
+      renderSalesLineChart(filteredSalesTxs);
       renderCharts(pModal + pOmzet, pOmzet, pBersih, pPengeluaran, pSalesBySku);
+    }
+
+    function renderSalesLineChart(salesTxs) {
+      const ctx = document.getElementById('chartSalesLine').getContext('2d');
+      if (chartSalesLineInstance) chartSalesLineInstance.destroy();
+
+      const buckets = {};
+      const skuSet = new Set(Object.keys(globalData.stokMap || {}));
+
+      salesTxs.forEach(t => {
+        let key = t.date || '-';
+        if (activePeriod === 'harian') {
+          key = String(t.timestamp || '').slice(11, 13) + ':00';
+        } else if (activePeriod === 'tahunan' || activePeriod === 'all') {
+          key = t.month || t.date;
+        }
+        if (!buckets[key]) buckets[key] = { nominal: 0, totalPcs: 0, bySku: {} };
+        buckets[key].nominal += Number(t.kotor || 0);
+        buckets[key].totalPcs += Number(t.qty || 0);
+        if (t.sku && t.sku !== '-') {
+          skuSet.add(t.sku);
+          buckets[key].bySku[t.sku] = (buckets[key].bySku[t.sku] || 0) + Number(t.qty || 0);
+        }
+      });
+
+      const labels = Object.keys(buckets).sort();
+      const nominalData = labels.map(l => buckets[l].nominal);
+      const totalPcsData = labels.map(l => buckets[l].totalPcs);
+
+      const datasets = [
+        {
+          label: 'Total Nominal (Rp)',
+          data: nominalData,
+          yAxisID: 'yRp',
+          borderColor: '#6366f1',
+          backgroundColor: 'rgba(99, 102, 241, 0.12)',
+          borderWidth: 2.5,
+          tension: 0.3,
+          fill: true
+        },
+        {
+          label: 'Total Terjual (Pcs)',
+          data: totalPcsData,
+          yAxisID: 'yPcs',
+          borderColor: '#10b981',
+          backgroundColor: '#10b981',
+          borderWidth: 2.5,
+          tension: 0.3
+        }
+      ];
+
+      const varColors = ['#f59e0b', '#ec4899', '#0284c7', '#8b5cf6', '#ef4444', '#14b8a6'];
+      let cIdx = 0;
+      skuSet.forEach(sku => {
+        const col = varColors[cIdx % varColors.length];
+        cIdx++;
+        datasets.push({
+          label: (globalData.skuNameMap[sku] || sku) + ' (Pcs)',
+          data: labels.map(l => buckets[l].bySku[sku] || 0),
+          yAxisID: 'yPcs',
+          borderColor: col,
+          backgroundColor: col,
+          borderDash: [4, 4],
+          borderWidth: 1.8,
+          tension: 0.3
+        });
+      });
+
+      chartSalesLineInstance = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            yRp: {
+              type: 'linear',
+              position: 'left',
+              beginAtZero: true,
+              ticks: { callback: v => 'Rp ' + Number(v).toLocaleString('id-ID') }
+            },
+            yPcs: {
+              type: 'linear',
+              position: 'right',
+              beginAtZero: true,
+              grid: { drawOnChartArea: false },
+              ticks: { stepSize: 1, callback: v => v + ' pcs' }
+            }
+          }
+        }
+      });
     }
 
     function renderAdminPlatformGrid(adminMap) {
@@ -1861,6 +2143,7 @@
       document.getElementById('invTotalAll').innerText = (gudang + agen) + ' pcs';
       document.getElementById('invTotalTerjual').innerText = terjualAll + ' pcs';
 
+      const isSA = isSuperAdmin();
       const tbodyVar = document.getElementById('invVarianTbody');
       tbodyVar.innerHTML = '';
       (globalData.productsList || []).forEach(p => {
@@ -1869,6 +2152,7 @@
         const isLow = p.stokGudang < minAlert;
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50';
+        const actTd = isSA ? `<td class="p-3 space-x-1"><button onclick="openEditProduct('${p.sku}')" class="px-2 py-1 bg-amber-100 text-amber-800 rounded text-[11px] font-bold">Edit</button><button onclick="deleteProductRow('${p.sku}')" class="px-2 py-1 bg-rose-100 text-rose-700 rounded text-[11px] font-bold">Hapus</button></td>` : '';
         tr.innerHTML = `
           <td class="p-3 font-mono font-bold text-slate-700">${p.sku}</td>
           <td class="p-3 font-semibold">${p.nama}</td>
@@ -1878,6 +2162,7 @@
           <td class="p-3 font-bold text-amber-600">${p.stokGudang + agStok} pcs</td>
           <td class="p-3 font-bold text-emerald-600">${sold} pcs</td>
           <td class="p-3">${isLow ? '<span class="bg-rose-100 text-rose-700 px-2 py-0.5 rounded text-[10px] font-bold">MENIPIS</span>' : '<span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded text-[10px] font-bold">AMAN</span>'}</td>
+          ${actTd}
         `;
         tbodyVar.appendChild(tr);
       });
@@ -1898,17 +2183,19 @@
 
     function renderAgentStockTable() {
       if (!globalData) return;
+      const isSA = isSuperAdmin();
       const filter = document.getElementById('filterAgentStock').value;
       const tbody = document.getElementById('invAgenTbody');
       tbody.innerHTML = '';
       const list = (globalData.agentStockList || []).filter(item => filter === 'ALL' || item.agen === filter);
       if (list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada stok yang dibawa agen. Gunakan menu Input Transaksi -> Serah Stok ke Agen.</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="${isSA ? 8 : 7}" class="p-4 text-center text-slate-400">Belum ada stok yang dibawa agen. Gunakan menu Input Transaksi -> Serah Stok ke Agen.</td></tr>`;
         return;
       }
       list.forEach(item => {
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50';
+        const actTd = isSA ? `<td class="p-3 space-x-1"><button onclick="openEditAgentStock(${item.id})" class="px-2 py-1 bg-amber-100 text-amber-800 rounded text-[11px] font-bold">Edit</button><button onclick="deleteAgentStockRow(${item.id})" class="px-2 py-1 bg-rose-100 text-rose-700 rounded text-[11px] font-bold">Hapus</button></td>` : '';
         tr.innerHTML = `
           <td class="p-3 font-bold text-indigo-700">${item.agen}</td>
           <td class="p-3 font-mono">${item.sku}</td>
@@ -1917,6 +2204,7 @@
           <td class="p-3 text-emerald-600 font-bold">${item.terjual} pcs</td>
           <td class="p-3 font-black text-slate-800">${item.sisa} pcs</td>
           <td class="p-3 text-xs text-slate-400 font-mono">${item.updated || '-'}</td>
+          ${actTd}
         `;
         tbody.appendChild(tr);
       });
@@ -1924,6 +2212,7 @@
 
     function renderDatabaseTab() {
       if (!globalData) return;
+      const isSA = isSuperAdmin();
       let assetVal = 0;
       const tbodyProd = document.getElementById('dbProdukTbody');
       tbodyProd.innerHTML = '';
@@ -1935,6 +2224,7 @@
         const hShopee = globalData.settings['PRICE_' + p.sku + '_Shopee'] || 0;
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50';
+        const actTd = isSA ? `<td class="p-3 space-x-1"><button onclick="openEditProduct('${p.sku}')" class="px-2 py-1 bg-amber-100 text-amber-800 rounded text-[11px] font-bold">Edit</button><button onclick="deleteProductRow('${p.sku}')" class="px-2 py-1 bg-rose-100 text-rose-700 rounded text-[11px] font-bold">Hapus</button></td>` : '';
         tr.innerHTML = `
           <td class="p-3 font-mono font-bold">${p.sku}</td>
           <td class="p-3 font-semibold">${p.nama}</td>
@@ -1944,6 +2234,7 @@
           <td class="p-3">${formatRp(hOffline)}</td>
           <td class="p-3">${formatRp(hShopee)}</td>
           <td class="p-3 font-bold">${totStok} pcs</td>
+          ${actTd}
         `;
         tbodyProd.appendChild(tr);
       });
@@ -1956,7 +2247,7 @@
       tbodyAgen.innerHTML = '';
       const agents = globalData.agentsList || [];
       if (agents.length === 0) {
-        tbodyAgen.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada agen terdaftar.</td></tr>';
+        tbodyAgen.innerHTML = `<tr><td colspan="${isSA ? 7 : 6}" class="p-4 text-center text-slate-400">Belum ada agen terdaftar.</td></tr>`;
       } else {
         agents.forEach(a => {
           const carried = (globalData.agentStockList || [])
@@ -1964,6 +2255,7 @@
             .reduce((sum, x) => sum + Number(x.sisa || 0), 0);
           const tr = document.createElement('tr');
           tr.className = 'hover:bg-slate-50';
+          const actTd = isSA ? `<td class="p-3 space-x-1"><button onclick="openEditAgent(${a.id})" class="px-2 py-1 bg-amber-100 text-amber-800 rounded text-[11px] font-bold">Edit</button><button onclick="deleteAgentRow(${a.id}, '${a.nama.replace(/'/g, "\\'")}')" class="px-2 py-1 bg-rose-100 text-rose-700 rounded text-[11px] font-bold">Hapus</button></td>` : '';
           tr.innerHTML = `
             <td class="p-3 font-mono font-bold text-indigo-700">${a.kode}</td>
             <td class="p-3 font-semibold">${a.nama}</td>
@@ -1971,6 +2263,7 @@
             <td class="p-3">${a.area}</td>
             <td class="p-3"><span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded text-[10px] font-bold">${a.status}</span></td>
             <td class="p-3 font-bold">${carried} pcs</td>
+            ${actTd}
           `;
           tbodyAgen.appendChild(tr);
         });
@@ -2050,11 +2343,12 @@
       const startIdx = (logCurrentPage - 1) * LOG_PAGE_SIZE;
       const pageItems = filtered.slice(startIdx, startIdx + LOG_PAGE_SIZE);
 
+      const isSA = isSuperAdmin();
       const tbody = document.getElementById('logsTbody');
       tbody.innerHTML = '';
 
       if (pageItems.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="10" class="p-4 text-center text-slate-400">Tidak ada transaksi sesuai filter.</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="${isSA ? 11 : 10}" class="p-4 text-center text-slate-400">Tidak ada transaksi sesuai filter.</td></tr>`;
       } else {
         pageItems.forEach(l => {
           const isOut = ['Biaya Ads / Iklan', 'Pengeluaran Operasional'].includes(l.jenis);
@@ -2062,6 +2356,7 @@
 
           const row = document.createElement('tr');
           row.className = 'hover:bg-slate-50';
+          const actTd = (isSA && l.id) ? `<td class="p-3 space-x-1"><button onclick="openEditLog(${l.id})" class="px-2 py-1 bg-amber-100 text-amber-800 rounded text-[11px] font-bold">Edit</button><button onclick="deleteLogRow(${l.id})" class="px-2 py-1 bg-rose-100 text-rose-700 rounded text-[11px] font-bold">Hapus</button></td>` : (isSA ? '<td class="p-3">-</td>' : '');
           row.innerHTML = `
             <td class="p-3 text-xs text-slate-500 font-mono">${l.timestamp}</td>
             <td class="p-3 font-semibold text-slate-700">${l.user}</td>
@@ -2073,6 +2368,7 @@
             <td class="p-3 text-rose-600">${formatRp(l.admin)}</td>
             <td class="p-3 font-bold ${isOut ? 'text-rose-600' : 'text-emerald-600'}">${isOut ? '- ' : ''}${formatRp(l.bersih)}</td>
             <td class="p-3 text-xs text-slate-600 max-w-xs truncate" title="${l.ket || '-'}">${l.ket || '-'}</td>
+            ${actTd}
           `;
           tbody.appendChild(row);
         });
@@ -2182,7 +2478,7 @@
       allPlatforms.forEach(p => {
         const feeVal = settings['FEE_' + p] !== undefined ? settings['FEE_' + p] : 0;
         const box = document.createElement('div');
-        box.innerHTML = `<label class="text-xs font-semibold text-slate-600">${p} (%)</label><input type="number" step="0.1" id="cfgFee_${p}" value="${feeVal}" class="w-full border rounded-lg p-2.5" required>`;
+        box.innerHTML = `<label class="text-xs font-semibold text-slate-600">${p} (%)</label><input type="number" step="0.01" id="cfgFee_${p}" value="${feeVal}" class="w-full border rounded-lg p-2.5" required>`;
         containerFee.appendChild(box);
       });
     }
@@ -2257,17 +2553,51 @@
       }).getTelegramStatus();
     }
 
+    function handleSendDailyReport() {
+      const today = document.getElementById('pickDay').value || '';
+      google.script.run.withSuccessHandler(function(res) {
+        showNotif(res.success ? 'Daily Report Terkirim' : 'Gagal Kirim', res.message, res.success ? 'success' : 'error');
+      }).sendDailyReportTelegram(today);
+    }
+
+    let usersListCache = [];
     function loadUsersList() {
+      const isSA = isSuperAdmin();
       google.script.run.withSuccessHandler(function(list) {
+        usersListCache = list || [];
         const tbody = document.getElementById('usersTbody');
         tbody.innerHTML = '';
-        (list || []).forEach(u => {
+        usersListCache.forEach(u => {
           const tr = document.createElement('tr');
           const grpBadge = u.canCreateGroup ? '<span class="ml-1 bg-emerald-100 text-emerald-700 text-[9px] px-1 rounded font-bold">+Grup</span>' : '';
-          tr.innerHTML = `<td class="p-2 font-mono font-bold text-indigo-700">${u.kodeUser}</td><td class="p-2 font-semibold">${u.namaAsli}</td><td class="p-2">${u.username}</td><td class="p-2">${u.role}${grpBadge}</td>`;
+          const actTd = isSA ? `<td class="p-2 space-x-1"><button type="button" onclick="editUserRow('${u.username}')" class="px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded text-[10px] font-bold">Edit</button><button type="button" onclick="deleteUserRow('${u.username}')" class="px-1.5 py-0.5 bg-rose-100 text-rose-700 rounded text-[10px] font-bold">Hapus</button></td>` : '';
+          tr.innerHTML = `<td class="p-2 font-mono font-bold text-indigo-700">${u.kodeUser}</td><td class="p-2 font-semibold">${u.namaAsli}</td><td class="p-2">${u.username}</td><td class="p-2">${u.role}${grpBadge}</td>${actTd}`;
           tbody.appendChild(tr);
         });
       }).getUsersList();
+    }
+
+    function editUserRow(username) {
+      const u = usersListCache.find(x => x.username === username);
+      if (!u) return;
+      document.getElementById('usrKode').value = u.kodeUser || '';
+      document.getElementById('usrRole').value = u.role || 'User';
+      document.getElementById('usrNama').value = u.namaAsli || '';
+      document.getElementById('usrUsername').value = u.username || '';
+      document.getElementById('usrPassword').value = '';
+      document.getElementById('usrCanGroup').checked = Boolean(u.canCreateGroup);
+    }
+
+    function deleteUserRow(username) {
+      if (currentUser && currentUser.username === username) {
+        showNotif('Tidak Diizinkan', 'Tidak dapat menghapus akun yang sedang login.', 'error');
+        return;
+      }
+      if (!confirm(`Hapus akun user "${username}"?`)) return;
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) { showNotif('Berhasil', res.message, 'success'); loadUsersList(); }
+        else showNotif('Gagal', res.message, 'error');
+      }).deleteUserAccount(username, currentUser.namaAsli, currentUser.role);
     }
 
     function handleSaveUser(e) {
@@ -2296,6 +2626,171 @@
           showNotif('Gagal', res.message, 'error');
         }
       }).saveUserAccount(payload, actor, role);
+    }
+
+    // ========================================================================
+    // SUPER ADMIN CRUD HANDLERS (LOG, PRODUK, AGEN, STOK AGEN)
+    // ========================================================================
+    function openEditLog(id) {
+      const row = allLogsCache.find(x => x.id === id);
+      if (!row) return;
+      document.getElementById('editLogId').value = row.id;
+      document.getElementById('editLogJenis').value = row.jenis;
+      document.getElementById('editLogSku').value = row.sku || '-';
+      document.getElementById('editLogChannel').value = row.channel || '-';
+      document.getElementById('editLogQty').value = row.qty || 0;
+      document.getElementById('editLogKotor').value = row.kotor || 0;
+      document.getElementById('editLogAdmin').value = row.admin || 0;
+      document.getElementById('editLogBersih').value = row.bersih || 0;
+      document.getElementById('editLogKet').value = row.ket || '';
+      document.getElementById('modalEditLog').classList.remove('hidden');
+    }
+
+    function submitEditLog(e) {
+      e.preventDefault();
+      const id = Number(document.getElementById('editLogId').value);
+      const updates = {
+        jenis: document.getElementById('editLogJenis').value.trim(),
+        sku: document.getElementById('editLogSku').value.trim(),
+        channel: document.getElementById('editLogChannel').value.trim(),
+        qty: document.getElementById('editLogQty').value,
+        kotor: document.getElementById('editLogKotor').value,
+        admin: document.getElementById('editLogAdmin').value,
+        bersih: document.getElementById('editLogBersih').value,
+        ket: document.getElementById('editLogKet').value.trim()
+      };
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          document.getElementById('modalEditLog').classList.add('hidden');
+          showNotif('Berhasil', res.message, 'success');
+          loadDashboard(false, loadLogs);
+        } else showNotif('Gagal', res.message, 'error');
+      }).updateTransactionLog(id, updates, currentUser.namaAsli, currentUser.role);
+    }
+
+    function deleteLogRow(id) {
+      if (!confirm('Yakin hapus baris riwayat transaksi ini?')) return;
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          showNotif('Berhasil', res.message, 'success');
+          loadDashboard(false, loadLogs);
+        } else showNotif('Gagal', res.message, 'error');
+      }).deleteTransactionLog(id, currentUser.namaAsli, currentUser.role);
+    }
+
+    function openEditProduct(sku) {
+      const p = (globalData.productsList || []).find(x => x.sku === sku);
+      if (!p) return;
+      document.getElementById('editProdSku').value = p.sku;
+      document.getElementById('editProdNama').value = p.nama;
+      document.getElementById('editProdStok').value = p.stokGudang;
+      document.getElementById('editProdHpp').value = p.hpp || 0;
+      document.getElementById('editProdUkuran').value = p.ukuran || '30ml';
+      document.getElementById('editProdKategori').value = p.kategori || 'Eau de Parfum';
+      document.getElementById('modalEditProduct').classList.remove('hidden');
+    }
+
+    function submitEditProduct(e) {
+      e.preventDefault();
+      const payload = {
+        sku: document.getElementById('editProdSku').value,
+        nama: document.getElementById('editProdNama').value.trim(),
+        stok: document.getElementById('editProdStok').value,
+        updateStok: true,
+        hpp: document.getElementById('editProdHpp').value,
+        ukuran: document.getElementById('editProdUkuran').value.trim(),
+        kategori: document.getElementById('editProdKategori').value.trim()
+      };
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          document.getElementById('modalEditProduct').classList.add('hidden');
+          showNotif('Berhasil', res.message, 'success');
+          loadDashboard(false, function() { renderInventoryTab(); renderDatabaseTab(); fillSettingsForm(); });
+        } else showNotif('Gagal', res.message, 'error');
+      }).saveProductMaster(payload, currentUser.namaAsli, currentUser.role);
+    }
+
+    function deleteProductRow(sku) {
+      if (!confirm(`Yakin hapus varian produk ${sku}?`)) return;
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          showNotif('Berhasil', res.message, 'success');
+          loadDashboard(false, function() { renderInventoryTab(); renderDatabaseTab(); fillSettingsForm(); });
+        } else showNotif('Gagal', res.message, 'error');
+      }).deleteProductMaster(sku, currentUser.namaAsli, currentUser.role);
+    }
+
+    function openEditAgent(id) {
+      const a = (globalData.agentsList || []).find(x => x.id === id);
+      if (!a) return;
+      document.getElementById('editAgenNama').value = a.nama;
+      document.getElementById('editAgenHp').value = a.hp || '';
+      document.getElementById('editAgenArea').value = a.area || '';
+      document.getElementById('editAgenStatus').value = a.status || 'Aktif';
+      document.getElementById('modalEditAgent').classList.remove('hidden');
+    }
+
+    function submitEditAgent(e) {
+      e.preventDefault();
+      const payload = {
+        nama: document.getElementById('editAgenNama').value,
+        hp: document.getElementById('editAgenHp').value.trim(),
+        area: document.getElementById('editAgenArea').value.trim(),
+        status: document.getElementById('editAgenStatus').value
+      };
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          document.getElementById('modalEditAgent').classList.add('hidden');
+          showNotif('Berhasil', res.message, 'success');
+          loadDashboard(false, renderDatabaseTab);
+        } else showNotif('Gagal', res.message, 'error');
+      }).saveAgentMaster(payload, currentUser.namaAsli, currentUser.role);
+    }
+
+    function deleteAgentRow(id, nama) {
+      if (!confirm(`Hapus agen "${nama}"?`)) return;
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          showNotif('Berhasil', res.message, 'success');
+          loadDashboard(false, renderDatabaseTab);
+        } else showNotif('Gagal', res.message, 'error');
+      }).deleteAgentMaster(id, nama, currentUser.namaAsli, currentUser.role);
+    }
+
+    function openEditAgentStock(id) {
+      const s = (globalData.agentStockList || []).find(x => x.id === id);
+      if (!s) return;
+      document.getElementById('editSaId').value = s.id;
+      document.getElementById('editSaTitle').innerText = `${s.agen} — ${s.varian} (${s.sku})`;
+      document.getElementById('editSaDibawa').value = s.dibawa;
+      document.getElementById('editSaTerjual').value = s.terjual;
+      document.getElementById('modalEditAgentStock').classList.remove('hidden');
+    }
+
+    function submitEditAgentStock(e) {
+      e.preventDefault();
+      const id = Number(document.getElementById('editSaId').value);
+      const updates = {
+        dibawa: document.getElementById('editSaDibawa').value,
+        terjual: document.getElementById('editSaTerjual').value
+      };
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          document.getElementById('modalEditAgentStock').classList.add('hidden');
+          showNotif('Berhasil', res.message, 'success');
+          loadDashboard(false, renderInventoryTab);
+        } else showNotif('Gagal', res.message, 'error');
+      }).updateAgentStockRow(id, updates, currentUser.namaAsli, currentUser.role);
+    }
+
+    function deleteAgentStockRow(id) {
+      if (!confirm('Hapus data stok agen ini?')) return;
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.success) {
+          showNotif('Berhasil', res.message, 'success');
+          loadDashboard(false, renderInventoryTab);
+        } else showNotif('Gagal', res.message, 'error');
+      }).deleteAgentStockRow(id, currentUser.namaAsli, currentUser.role);
     }
 
     // ========================================================================
