@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/supabase-adapter.js"></script>
   <style>
@@ -461,6 +462,72 @@
             </button>
           </form>
         </div>
+
+        <!-- IMPORT LAPORAN EXCEL / CSV SHOPEE & TIKTOK SHOP -->
+        <div id="cardImportMarketplace" class="bg-white p-5 rounded-xl border shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
+            <div>
+              <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                <i class="fa-solid fa-file-excel text-emerald-600 text-base"></i> Import Laporan Penjualan Shopee / TikTok Shop (Excel / CSV)
+              </h3>
+              <p class="text-[11px] text-slate-500">Upload file export pesanan/penghasilan dari Seller Center — otomatis hitung kotor, potongan admin, bersih, dan potong stok.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs items-end">
+            <div>
+              <label class="font-semibold text-slate-600 block mb-1">Platform Sumber</label>
+              <select id="impPlatform" class="w-full border rounded-lg p-2.5 bg-white">
+                <option value="Shopee">Shopee</option>
+                <option value="TikTok Shop">TikTok Shop</option>
+                <option value="Tokopedia">Tokopedia</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-semibold text-slate-600 block mb-1">Pilih File (.xlsx, .xls, .csv)</label>
+              <input type="file" id="impFile" accept=".xlsx,.xls,.csv" onchange="handleImportFileSelect(event)" class="block w-full text-xs text-slate-500 file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700">
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 p-2.5 rounded-lg border cursor-pointer">
+              <input type="checkbox" id="impReduceStock" checked class="rounded text-emerald-600">
+              <span>Kurangi Stok Gudang Otomatis</span>
+            </label>
+          </div>
+
+          <!-- PREVIEW HASIL PARSING -->
+          <div id="impPreviewWrap" class="hidden space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 p-3 rounded-xl text-xs">
+              <div class="flex flex-wrap gap-3 text-emerald-900">
+                <span>Total Baris Valid: <b id="impValidCount">0</b></span>
+                <span>Dilewati (Batal/Duplikat): <b id="impSkipCount">0</b></span>
+                <span>Total Kotor: <b id="impSumKotor">Rp 0</b></span>
+                <span>Total Bersih: <b id="impSumBersih">Rp 0</b></span>
+              </div>
+              <button type="button" id="btnRunImport" onclick="executeMarketplaceImport()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-lg text-xs">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Import Sekarang
+              </button>
+            </div>
+
+            <div class="overflow-x-auto max-h-80 overflow-y-auto border rounded-xl">
+              <table class="w-full text-left text-xs whitespace-nowrap">
+                <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                  <tr>
+                    <th class="p-2"><input type="checkbox" id="impCheckAll" checked onchange="toggleAllImportRows(this.checked)"></th>
+                    <th class="p-2">Tanggal</th>
+                    <th class="p-2">No. Order</th>
+                    <th class="p-2">Produk / SKU Marketplace</th>
+                    <th class="p-2">Map ke SKU Web</th>
+                    <th class="p-2">Qty</th>
+                    <th class="p-2">Kotor</th>
+                    <th class="p-2">Admin</th>
+                    <th class="p-2">Bersih</th>
+                    <th class="p-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="impPreviewTbody" class="divide-y"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- ================================================================== -->
@@ -606,6 +673,28 @@
                 </tr>
               </thead>
               <tbody id="dbProdukTbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- DETAIL PERSENTASE & NOMINAL POTONGAN MARKETPLACE -->
+        <div class="bg-white rounded-xl border shadow-sm overflow-hidden">
+          <div class="p-4 border-b flex justify-between items-center bg-slate-50">
+            <h3 class="font-bold text-sm text-slate-800"><i class="fa-solid fa-percent text-rose-500"></i> Detail Persentase & Nominal Potongan Marketplace (Otomatis dari Laporan)</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs sm:text-sm whitespace-nowrap">
+              <thead class="bg-slate-100 text-slate-600 border-b">
+                <tr>
+                  <th class="p-3">Marketplace / Channel</th>
+                  <th class="p-3">Terjual (Pcs)</th>
+                  <th class="p-3">Omzet Kotor</th>
+                  <th class="p-3">Nominal Potongan</th>
+                  <th class="p-3">Persentase Potongan</th>
+                  <th class="p-3">Total Bersih Masuk</th>
+                </tr>
+              </thead>
+              <tbody id="dbPlatformFeesTbody" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
         </div>
@@ -779,13 +868,16 @@
                 <div id="containerVarianPrices" class="space-y-3 max-h-72 overflow-y-auto pr-1"></div>
               </div>
 
-              <!-- KOMISI PLATFORM -->
+              <!-- DETAIL POTONGAN MARKETPLACE (OTOMATIS DARI TRANSAKSI / IMPORT) -->
               <div class="space-y-2 border-b pb-3">
                 <div class="flex justify-between items-center">
-                  <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider">Potongan Komisi Platform (%)</h3>
+                  <div>
+                    <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider">Detail Persentase & Nominal Potongan Marketplace</h3>
+                    <p class="text-[11px] text-slate-400">Dihitung otomatis dari data penjualan / import laporan Seller Center.</p>
+                  </div>
                   <button type="button" onclick="promptNewPlatform()" class="text-[11px] text-indigo-600 font-bold hover:underline">+ Tambah Platform</button>
                 </div>
-                <div id="containerPlatformFees" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+                <div id="cfgPlatformDetailList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
               </div>
 
               <!-- BUDGET ADS & MIN STOK -->
@@ -1369,7 +1461,8 @@
         Array.from(selTxJenis.options).forEach(opt => {
           opt.hidden = invOnly && !invAllowed.includes(opt.value);
         });
-        if (invOnly) selTxJenis.value = 'Restock';
+        const cardImp = document.getElementById('cardImportMarketplace');
+      if (cardImp) cardImp.classList.toggle('hidden', invOnly);
       }
 
       const savedTab = localStorage.getItem(TAB_KEY) || 'dashboard';
@@ -1714,7 +1807,7 @@
       }
       document.getElementById('mBestSeller').innerText = topSku ? (globalData.skuNameMap[topSku] || topSku) + ` (${maxQty} pcs)` : '-';
 
-      renderAdminPlatformGrid(pAdminByPlat);
+      renderAdminPlatformGrid(filteredSalesTxs);
       renderStokVarianGrid(globalData, pSalesBySku);
       renderSalesLineChart(filteredSalesTxs);
       renderCharts(pModal + pOmzet, pOmzet, pBersih, pPengeluaran, pSalesBySku);
@@ -1812,17 +1905,39 @@
       });
     }
 
-    function renderAdminPlatformGrid(adminMap) {
+    function renderAdminPlatformGrid(salesTxs) {
       const container = document.getElementById('gridAdminPlatform');
       container.innerHTML = '';
-      let platforms = new Set([...dynamicPlatforms, ...Object.keys(adminMap || {})]);
-      platforms.forEach(p => {
-        const feeVal = (globalData && globalData.settings['FEE_' + p] !== undefined) ? Number(globalData.settings['FEE_' + p]) : 0;
-        const amt = adminMap[p] || 0;
-        if (feeVal <= 0 && amt <= 0) return;
+      const platStats = {};
+
+      (salesTxs || []).forEach(t => {
+        const ch = (t.channel && t.channel !== '-') ? t.channel : 'Offline Store';
+        if (!platStats[ch]) platStats[ch] = { kotor: 0, admin: 0, bersih: 0, pcs: 0 };
+        platStats[ch].kotor += Number(t.kotor || 0);
+        platStats[ch].admin += Number(t.admin || 0);
+        platStats[ch].bersih += Number(t.bersih || 0);
+        platStats[ch].pcs += Number(t.qty || 0);
+      });
+
+      const keys = Object.keys(platStats);
+      if (keys.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-400 col-span-full">Belum ada data potongan platform pada periode ini.</p>';
+        return;
+      }
+
+      keys.forEach(p => {
+        const st = platStats[p];
+        const pct = st.kotor > 0 ? ((st.admin / st.kotor) * 100).toFixed(2) : '0.00';
         const card = document.createElement('div');
-        card.className = 'bg-slate-50 border rounded-lg p-2.5 space-y-0.5';
-        card.innerHTML = `<p class="text-[10px] text-slate-500 font-medium">${p} (${feeVal}%)</p><p class="font-bold text-rose-600 text-xs">${formatRp(amt)}</p>`;
+        card.className = 'bg-slate-50 border rounded-lg p-2.5 space-y-1';
+        card.innerHTML = `
+          <div class="flex justify-between items-center">
+            <span class="text-[11px] text-slate-700 font-bold truncate">${p}</span>
+            <span class="text-[10px] font-bold bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded">${pct}%</span>
+          </div>
+          <p class="font-bold text-rose-600 text-xs">${formatRp(st.admin)}</p>
+          <p class="text-[10px] text-slate-400">Kotor: ${formatRp(st.kotor)} (${st.pcs} pcs)</p>
+        `;
         container.appendChild(card);
       });
     }
@@ -2268,6 +2383,47 @@
           tbodyAgen.appendChild(tr);
         });
       }
+
+      // Render Detail Persentase & Nominal Potongan Marketplace
+      const platStats = getAllPlatformFeeStats();
+      const tbodyFees = document.getElementById('dbPlatformFeesTbody');
+      if (tbodyFees) {
+        tbodyFees.innerHTML = '';
+        const pKeys = Object.keys(platStats);
+        if (pKeys.length === 0) {
+          tbodyFees.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada data penjualan marketplace.</td></tr>';
+        } else {
+          pKeys.forEach(ch => {
+            const st = platStats[ch];
+            const pct = st.kotor > 0 ? ((st.admin / st.kotor) * 100).toFixed(2) : '0.00';
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-slate-50';
+            tr.innerHTML = `
+              <td class="p-3 font-bold text-slate-800">${ch}</td>
+              <td class="p-3">${st.pcs} pcs</td>
+              <td class="p-3 font-semibold">${formatRp(st.kotor)}</td>
+              <td class="p-3 font-bold text-rose-600">${formatRp(st.admin)}</td>
+              <td class="p-3"><span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded text-xs font-bold">${pct}%</span></td>
+              <td class="p-3 font-bold text-emerald-600">${formatRp(st.bersih)}</td>
+            `;
+            tbodyFees.appendChild(tr);
+          });
+        }
+      }
+    }
+
+    function getAllPlatformFeeStats() {
+      const stats = {};
+      ((globalData && globalData.transactions) || []).forEach(t => {
+        if (t.jenis !== 'Penjualan Masuk' && t.jenis !== 'Penjualan Agen') return;
+        const ch = (t.channel && t.channel !== '-') ? t.channel : 'Offline Store';
+        if (!stats[ch]) stats[ch] = { kotor: 0, admin: 0, bersih: 0, pcs: 0 };
+        stats[ch].kotor += Number(t.kotor || 0);
+        stats[ch].admin += Number(t.admin || 0);
+        stats[ch].bersih += Number(t.bersih || 0);
+        stats[ch].pcs += Number(t.qty || 0);
+      });
+      return stats;
     }
 
     // ========================================================================
@@ -2473,14 +2629,27 @@
         containerPrice.appendChild(skuBox);
       }
 
-      const containerFee = document.getElementById('containerPlatformFees');
-      containerFee.innerHTML = '';
-      allPlatforms.forEach(p => {
-        const feeVal = settings['FEE_' + p] !== undefined ? settings['FEE_' + p] : 0;
-        const box = document.createElement('div');
-        box.innerHTML = `<label class="text-xs font-semibold text-slate-600">${p} (%)</label><input type="number" step="0.01" id="cfgFee_${p}" value="${feeVal}" class="w-full border rounded-lg p-2.5" required>`;
-        containerFee.appendChild(box);
-      });
+      const detailBox = document.getElementById('cfgPlatformDetailList');
+      if (detailBox) {
+        detailBox.innerHTML = '';
+        const platStats = getAllPlatformFeeStats();
+        const merged = new Set([...allPlatforms, ...Object.keys(platStats)]);
+        merged.forEach(p => {
+          const st = platStats[p] || { kotor: 0, admin: 0, bersih: 0, pcs: 0 };
+          const pct = st.kotor > 0 ? ((st.admin / st.kotor) * 100).toFixed(2) : '0.00';
+          const card = document.createElement('div');
+          card.className = 'bg-slate-50 border rounded-lg p-3 text-xs space-y-1';
+          card.innerHTML = `
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-slate-800">${p}</span>
+              <span class="bg-rose-100 text-rose-700 px-2 py-0.5 rounded font-bold">${pct}%</span>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-500"><span>Nominal Potongan:</span><b class="text-rose-600">${formatRp(st.admin)}</b></div>
+            <div class="flex justify-between text-[11px] text-slate-500"><span>Omzet Kotor / Bersih:</span><b>${formatRp(st.kotor)} / <span class="text-emerald-600">${formatRp(st.bersih)}</span></b></div>
+          `;
+          detailBox.appendChild(card);
+        });
+      }
     }
 
     function handleSettingsSubmit(e) {
@@ -2508,10 +2677,6 @@
           if (inp) payload[`PRICE_${sku}_${p}`] = inp.value;
         });
       }
-      allPlatforms.forEach(p => {
-        const inp = document.getElementById('cfgFee_' + p);
-        if (inp) payload['FEE_' + p] = inp.value;
-      });
 
       const username = currentUser ? currentUser.namaAsli : 'Unknown';
       const role = currentUser ? currentUser.role : 'Unknown';
@@ -3290,6 +3455,230 @@
         applyDashboardPeriod();
         renderDatabaseTab();
       }
+    }
+
+    // ========================================================================
+    // IMPORT LAPORAN EXCEL / CSV SHOPEE & TIKTOK SHOP
+    // ========================================================================
+    const SKU_MAP_CACHE_KEY = 'FA_MKT_SKU_MAP';
+    let parsedImportRows = [];
+
+    function getSavedSkuMap() {
+      try { return JSON.parse(localStorage.getItem(SKU_MAP_CACHE_KEY) || '{}'); } catch (e) { return {}; }
+    }
+
+    function saveSkuMapEntry(rawKey, targetSku) {
+      const m = getSavedSkuMap();
+      m[rawKey] = targetSku;
+      localStorage.setItem(SKU_MAP_CACHE_KEY, JSON.stringify(m));
+    }
+
+    function parseMoneyVal(val) {
+      if (typeof val === 'number') return val;
+      const s = String(val || '').replace(/Rp/gi, '').replace(/\s/g, '').trim();
+      if (!s) return 0;
+      // Handle format Indonesia 100.000 atau 100000.50
+      if (/^\d{1,3}(\.\d{3})+$/.test(s)) return Number(s.replace(/\./g, '')) || 0;
+      if (/^\d{1,3}(,\d{3})+$/.test(s)) return Number(s.replace(/,/g, '')) || 0;
+      return Number(s.replace(/[^0-9.-]/g, '')) || 0;
+    }
+
+    function pickCol(row, candidates) {
+      const keys = Object.keys(row);
+      for (const c of candidates) {
+        const found = keys.find(k => k.trim().toLowerCase() === c.toLowerCase());
+        if (found !== undefined && row[found] !== '') return row[found];
+      }
+      for (const c of candidates) {
+        const found = keys.find(k => k.trim().toLowerCase().includes(c.toLowerCase()));
+        if (found !== undefined && row[found] !== '') return row[found];
+      }
+      return '';
+    }
+
+    function guessWebSku(rawSku, rawName) {
+      const saved = getSavedSkuMap();
+      const mapKey = (rawSku || rawName || '').trim().toLowerCase();
+      if (saved[mapKey]) return saved[mapKey];
+
+      const skus = Object.keys((globalData && globalData.stokMap) || {});
+      const comb = `${rawSku} ${rawName}`.toLowerCase();
+      for (const s of skus) {
+        if (comb.includes(s.toLowerCase())) return s;
+        const nama = (globalData.skuNameMap[s] || '').toLowerCase();
+        if (nama && comb.includes(nama)) return s;
+      }
+      return skus[0] || '-';
+    }
+
+    function normalizeDateStr(raw) {
+      if (!raw) return new Date().toISOString().slice(0, 19).replace('T', ' ');
+      if (typeof raw === 'number') {
+        const d = XLSX.SSF.parse_date_code(raw);
+        if (d) return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')} ${String(d.H).padStart(2, '0')}:${String(d.M).padStart(2, '0')}:00`;
+      }
+      const s = String(raw).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 19).replace('T', ' ');
+      if (/^\d{2}\/\d{2}\/\d{4}/.test(s)) {
+        const p = s.split(/[\/\s:]/);
+        return `${p[2]}-${p[1]}-${p[0]} ${(p[3] || '00')}:${(p[4] || '00')}:00`;
+      }
+      return new Date().toISOString().slice(0, 19).replace('T', ' ');
+    }
+
+    function handleImportFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        showNotif('Library Belum Siap', 'SheetJS sedang dimuat, coba beberapa detik lagi.', 'error');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const wb = XLSX.read(evt.target.result, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const jsonRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        buildImportPreview(jsonRows);
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function buildImportPreview(jsonRows) {
+      const platform = document.getElementById('impPlatform').value;
+      const feePct = (globalData && globalData.settings['FEE_' + platform] !== undefined) ? Number(globalData.settings['FEE_' + platform]) : 0;
+      const existingKets = new Set((globalData && globalData.transactions || []).map(t => String(t.ket || '')));
+
+      parsedImportRows = [];
+      let skipped = 0;
+
+      jsonRows.forEach((row, idx) => {
+        const statusRaw = String(pickCol(row, ['Status Pesanan', 'Order Status', 'Status']) || '').toLowerCase();
+        if (statusRaw.includes('batal') || statusRaw.includes('cancel') || statusRaw.includes('unpaid') || statusRaw.includes('belum bayar')) {
+          skipped++;
+          return;
+        }
+
+        const orderId = String(pickCol(row, ['No. Pesanan', 'Order ID', 'Order/adjustment ID', 'ID Pesanan']) || ('ROW-' + (idx + 1))).trim();
+        const rawSku = String(pickCol(row, ['Nomor Referensi SKU', 'SKU Induk', 'Seller SKU', 'SKU']) || '').trim();
+        const rawName = String(pickCol(row, ['Nama Produk', 'Product Name', 'Nama Variasi', 'Variation']) || rawSku || 'Produk').trim();
+        const qty = Number(pickCol(row, ['Jumlah', 'Quantity', 'Qty'])) || 1;
+
+        let kotor = parseMoneyVal(pickCol(row, ['Total Harga Produk', 'Subtotal Produk', 'SKU Subtotal Before Discount', 'Order Amount', 'Total Pembayaran', 'Harga Awal']));
+        const netCol = parseMoneyVal(pickCol(row, ['Total Penghasilan', 'Dana Dilepaskan', 'Settlement Amount', 'Est. Order Settlement Amount', 'Penghasilan Bersih']));
+        const feeCol = parseMoneyVal(pickCol(row, ['Biaya Administrasi', 'Biaya Layanan', 'Total Biaya', 'Platform Commission', 'Transaction Fee', 'Service Fee', 'Biaya Komisi']));
+
+        if (kotor <= 0 && netCol <= 0) { skipped++; return; }
+        let admin = feeCol;
+        let bersih = netCol;
+        if (bersih > 0 && kotor > 0 && admin === 0) {
+          admin = Math.max(0, kotor - bersih);
+        } else if (bersih === 0 && kotor > 0) {
+          if (admin === 0 && feePct > 0) admin = Math.round(kotor * (feePct / 100));
+          bersih = kotor - admin;
+        } else if (kotor === 0 && bersih > 0) {
+          kotor = bersih + admin;
+        }
+
+        const ts = normalizeDateStr(pickCol(row, ['Waktu Pesanan Dibuat', 'Order Created Time', 'Created Time', 'Tanggal']));
+        const ket = `${platform} #${orderId}`;
+        const isDup = Array.from(existingKets).some(k => k.includes('#' + orderId));
+        if (isDup) skipped++;
+
+        parsedImportRows.push({
+          checked: !isDup,
+          isDup,
+          timestamp: ts,
+          orderId,
+          rawLabel: rawSku ? `${rawName} (${rawSku})` : rawName,
+          mapKey: (rawSku || rawName || '').trim().toLowerCase(),
+          sku: guessWebSku(rawSku, rawName),
+          channel: platform,
+          qty,
+          kotor,
+          admin,
+          bersih,
+          ket
+        });
+      });
+
+      document.getElementById('impSkipCount').innerText = skipped;
+      document.getElementById('impPreviewWrap').classList.remove('hidden');
+      renderImportPreviewTable();
+    }
+
+    function renderImportPreviewTable() {
+      const tbody = document.getElementById('impPreviewTbody');
+      tbody.innerHTML = '';
+      const skus = Object.keys((globalData && globalData.stokMap) || {});
+      let validCnt = 0, sumK = 0, sumB = 0;
+
+      parsedImportRows.forEach((r, i) => {
+        if (r.checked) { validCnt++; sumK += r.kotor; sumB += r.bersih; }
+        const skuOpts = skus.map(s => `<option value="${s}" ${r.sku === s ? 'selected' : ''}>${globalData.skuNameMap[s] || s} (${s})</option>`).join('');
+        const tr = document.createElement('tr');
+        tr.className = r.isDup ? 'bg-slate-50 text-slate-400' : 'hover:bg-slate-50';
+        tr.innerHTML = `
+          <td class="p-2"><input type="checkbox" ${r.checked ? 'checked' : ''} onchange="toggleImportRow(${i}, this.checked)"></td>
+          <td class="p-2 font-mono text-[11px]">${r.timestamp}</td>
+          <td class="p-2 font-mono text-[11px]">${r.orderId}</td>
+          <td class="p-2 max-w-[180px] truncate" title="${r.rawLabel}">${r.rawLabel}</td>
+          <td class="p-2"><select onchange="changeImportRowSku(${i}, this.value)" class="border rounded px-1.5 py-1 text-xs bg-white">${skuOpts}</select></td>
+          <td class="p-2 font-bold">${r.qty}</td>
+          <td class="p-2">${formatRp(r.kotor)}</td>
+          <td class="p-2 text-rose-600">${formatRp(r.admin)}</td>
+          <td class="p-2 font-bold text-emerald-600">${formatRp(r.bersih)}</td>
+          <td class="p-2">${r.isDup ? '<span class="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded text-[10px]">Duplikat</span>' : '<span class="bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded text-[10px]">Siap</span>'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('impValidCount').innerText = validCnt;
+      document.getElementById('impSumKotor').innerText = formatRp(sumK);
+      document.getElementById('impSumBersih').innerText = formatRp(sumB);
+    }
+
+    function toggleImportRow(idx, val) {
+      if (parsedImportRows[idx]) parsedImportRows[idx].checked = val;
+      renderImportPreviewTable();
+    }
+
+    function toggleAllImportRows(val) {
+      parsedImportRows.forEach(r => { r.checked = val; });
+      renderImportPreviewTable();
+    }
+
+    function changeImportRowSku(idx, newSku) {
+      const r = parsedImportRows[idx];
+      if (!r) return;
+      r.sku = newSku;
+      if (r.mapKey) saveSkuMapEntry(r.mapKey, newSku);
+    }
+
+    function executeMarketplaceImport() {
+      const selected = parsedImportRows.filter(r => r.checked);
+      if (selected.length === 0) {
+        showNotif('Kosong', 'Pilih minimal 1 baris untuk diimport.', 'error');
+        return;
+      }
+      const btn = document.getElementById('btnRunImport');
+      btn.disabled = true; btn.innerText = 'Mengimport...';
+      const reduceStock = document.getElementById('impReduceStock').checked;
+      const actor = currentUser ? `${currentUser.namaAsli} (${currentUser.kodeUser})` : 'Import';
+      const role = currentUser ? currentUser.role : 'Admin';
+
+      google.script.run.withSuccessHandler(function(res) {
+        btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Import Sekarang';
+        if (res.success) {
+          showNotif('Import Berhasil', res.message, 'success');
+          document.getElementById('impFile').value = '';
+          document.getElementById('impPreviewWrap').classList.add('hidden');
+          parsedImportRows = [];
+          loadDashboard(true, setupInputDropdowns);
+        } else {
+          showNotif('Gagal Import', res.message, 'error');
+        }
+      }).importMarketplaceTransactions(selected, reduceStock, actor, role);
     }
   </script>
 </body>

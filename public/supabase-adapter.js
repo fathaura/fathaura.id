@@ -556,6 +556,63 @@
       return { success: true, message: 'Log transaksi berhasil dihapus!' };
     },
 
+    async importMarketplaceTransactions(rows, reduceStock, actorName, actorRole) {
+      const sb = await ensureSupabase();
+      if (!Array.isArray(rows) || rows.length === 0) {
+        return { success: false, message: 'Tidak ada data transaksi yang dipilih untuk diimport.' };
+      }
+
+      const wibNow = getWibParts();
+      const insertPayload = [];
+      const stockDeltaBySku = {};
+
+      rows.forEach(r => {
+        const ts = r.timestamp || wibNow.timestamp;
+        const dt = String(ts).slice(0, 10) || wibNow.date;
+        const mn = dt.slice(0, 7) || wibNow.month;
+        const yr = dt.slice(0, 4) || wibNow.year;
+        const qty = Number(r.qty) || 0;
+        const sku = r.sku || '-';
+
+        insertPayload.push({
+          tx_timestamp: ts,
+          tx_date: dt,
+          tx_month: mn,
+          tx_year: yr,
+          user_label: actorName || 'Import',
+          jenis: 'Penjualan Masuk',
+          sku,
+          channel: r.channel || 'Shopee',
+          qty,
+          kotor: Number(r.kotor) || 0,
+          admin: Number(r.admin) || 0,
+          bersih: Number(r.bersih) || 0,
+          ket: r.ket || ''
+        });
+
+        if (reduceStock && sku && sku !== '-' && qty > 0) {
+          stockDeltaBySku[sku] = (stockDeltaBySku[sku] || 0) + qty;
+        }
+      });
+
+      const { error } = await sb.from('transactions').insert(insertPayload);
+      if (error) return { success: false, message: error.message };
+
+      if (reduceStock) {
+        const skus = Object.keys(stockDeltaBySku);
+        if (skus.length > 0) {
+          const { data: prods } = await sb.from('products').select('sku, stok_gudang').in('sku', skus);
+          for (const p of (prods || [])) {
+            const newStok = (Number(p.stok_gudang) || 0) - (stockDeltaBySku[p.sku] || 0);
+            await sb.from('products').update({ stok_gudang: newStok }).eq('sku', p.sku);
+          }
+        }
+      }
+
+      await recordAuditLog(sb, actorName, actorRole, 'IMPORT_MARKETPLACE', `Import ${insertPayload.length} transaksi dari ${rows[0].channel || 'Marketplace'} (Potong stok: ${reduceStock ? 'Ya' : 'Tidak'})`);
+      return { success: true, message: `${insertPayload.length} transaksi berhasil diimport ke database!` };
+    },
+
     async deleteProductMaster(sku, actorName, actorRole) {
       const sb = await ensureSupabase();
       const { error } = await sb.from('products').delete().eq('sku', sku);
