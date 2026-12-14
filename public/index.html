@@ -2025,6 +2025,7 @@
       if (tabName === 'database') renderDatabaseTab();
       if (tabName === 'logs') loadLogs();
       if (tabName === 'account') renderAccountTab();
+      if (tabName === 'ai') restoreAiChat();
       if (tabName === 'settings') { fillSettingsForm(); loadUsersList(); loadMarketplaceStatus(); }
     }
 
@@ -4616,6 +4617,40 @@
     // ASISTEN AI FATH AURA
     // ========================================================================
     let aiChatHistory = [];
+    let aiChatRestoredFor = '';
+
+    function getAiHistoryKey() {
+      const uname = (typeof currentUser !== 'undefined' && currentUser && currentUser.username) ? currentUser.username : 'default';
+      return 'FA_AI_CHAT_HISTORY_' + uname;
+    }
+
+    function saveAiHistory() {
+      try {
+        // Keep last 40 messages so localStorage stays lightweight
+        const trimmed = aiChatHistory.slice(-40);
+        localStorage.setItem(getAiHistoryKey(), JSON.stringify(trimmed));
+      } catch (_) {}
+    }
+
+    function restoreAiChat() {
+      const key = getAiHistoryKey();
+      if (aiChatRestoredFor === key) return;
+      aiChatRestoredFor = key;
+      try {
+        const raw = localStorage.getItem(key);
+        const saved = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(saved) && saved.length > 0) {
+          aiChatHistory = saved;
+          const box = document.getElementById('aiChatBox');
+          if (box) {
+            box.innerHTML = '';
+            aiChatHistory.forEach(m => {
+              appendAiBubble(m.role === 'model' ? 'model' : 'user', formatAiMarkdown(m.text));
+            });
+          }
+        }
+      } catch (_) {}
+    }
 
     function formatAiMarkdown(text) {
       const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -4700,6 +4735,7 @@
 
     function clearAiChat() {
       aiChatHistory = [];
+      try { localStorage.removeItem(getAiHistoryKey()); } catch (_) {}
       const box = document.getElementById('aiChatBox');
       if (box) {
         box.innerHTML = `
@@ -4751,6 +4787,7 @@
           appendAiBubble('model', formatAiMarkdown(res.reply));
           aiChatHistory.push({ role: 'user', text: prompt });
           aiChatHistory.push({ role: 'model', text: res.reply });
+          saveAiHistory();
         } else {
           appendAiBubble('model', `<span class="text-rose-600">Maaf, gagal memproses: ${(res && res.message) || 'Terjadi kesalahan'}</span>`);
         }
