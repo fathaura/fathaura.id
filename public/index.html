@@ -245,7 +245,7 @@
             <p class="text-3xl md:text-4xl font-black text-amber-400 tracking-tight" id="mKas">Rp 0</p>
             <p class="text-xs text-slate-300 mt-1.5">Akumulasi Modal Usaha + Penjualan Bersih - Pengeluaran Ads & Operasional.</p>
           </div>
-          <div class="grid grid-cols-2 gap-2.5 w-full md:w-auto">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full md:w-auto">
             <div class="bg-indigo-900/50 border border-indigo-700/50 p-3 rounded-xl text-right">
               <span class="text-[10px] text-indigo-300 uppercase font-semibold block">Stok Gudang</span>
               <span class="text-lg font-bold text-white" id="mAllStok">0 pcs</span>
@@ -255,6 +255,11 @@
               <span class="text-[10px] text-amber-300 uppercase font-semibold block">Terjual (<span id="lblTerjualPeriod">All Time</span>)</span>
               <span class="text-lg font-bold text-amber-400" id="mPeriodPcsTerjual">0 pcs</span>
               <span id="mAllPcsSub" class="hidden text-[10px] text-slate-300 block">All Time: <b id="mAllPcsTerjual">0 pcs</b></span>
+            </div>
+            <div class="finance-only col-span-2 sm:col-span-1 bg-indigo-900/50 border border-indigo-700/50 p-3 rounded-xl text-right">
+              <span class="text-[10px] text-emerald-300 uppercase font-semibold block">Total HPP (<span id="lblHppPeriod">All Time</span>)</span>
+              <span class="text-lg font-bold text-emerald-400" id="mPeriodHpp">Rp 0</span>
+              <span class="text-[10px] text-slate-300 block">HPP Stok: <b id="mStokHpp">Rp 0</b></span>
             </div>
           </div>
         </div>
@@ -668,6 +673,8 @@
                   <th class="p-3">HPP (Modal)</th>
                   <th class="p-3">Harga Offline</th>
                   <th class="p-3">Harga Shopee</th>
+                  <th class="p-3">Harga TikTok Shop</th>
+                  <th class="p-3">Harga Tokopedia</th>
                   <th class="p-3">Stok Total</th>
                   <th class="p-3 superadmin-only hidden">Aksi</th>
                 </tr>
@@ -986,7 +993,7 @@
             <div class="border-t pt-3">
               <p class="text-xs font-bold text-slate-600 mb-2">Daftar User Terdaftar:</p>
               <div class="overflow-x-auto max-h-60 overflow-y-auto">
-                <table class="w-full text-left text-xs">
+                <table class="w-full text-left text-xs whitespace-nowrap">
                   <thead class="bg-slate-100 text-slate-600">
                     <tr>
                       <th class="p-2">Kode</th>
@@ -1369,7 +1376,7 @@
     let chartFinInstance = null;
     let chartSalesInstance = null;
     let activePeriod = 'all';
-    let dynamicPlatforms = ['Shopee', 'TikTok Shop', 'Tokopedia', 'Offline Store'];
+    let dynamicPlatforms = ['Shopee', 'TikTok Shop', 'Tokopedia', 'Offline'];
     let logCurrentPage = 1;
     const LOG_PAGE_SIZE = 15;
 
@@ -1760,12 +1767,23 @@
 
       document.getElementById('lblActivePeriod').innerText = label;
       document.getElementById('lblTerjualPeriod').innerText = tag;
+      const lblHppEl = document.getElementById('lblHppPeriod');
+      if (lblHppEl) lblHppEl.innerText = tag;
       document.querySelectorAll('.period-tag').forEach(el => el.innerText = tag);
 
       const subAllEl = document.getElementById('mAllPcsSub');
       if (subAllEl) subAllEl.classList.toggle('hidden', activePeriod === 'all');
 
-      let pOmzet = 0, pBersih = 0, pPengeluaran = 0, pAdmin = 0, pModal = 0, pPcs = 0;
+      const hppMap = {};
+      let totalHppStok = 0;
+      (globalData.productsList || []).forEach(p => {
+        const h = Number(p.hpp || 0);
+        hppMap[p.sku] = h;
+        const agStok = (globalData.agentStockBySku && globalData.agentStockBySku[p.sku]) || 0;
+        totalHppStok += (Number(p.stokGudang || 0) + Number(agStok)) * h;
+      });
+
+      let pOmzet = 0, pBersih = 0, pPengeluaran = 0, pAdmin = 0, pModal = 0, pPcs = 0, pHppTerjual = 0;
       const pAdminByPlat = {};
       const pSalesBySku = {};
       for (let sku in globalData.stokMap) pSalesBySku[sku] = 0;
@@ -1784,6 +1802,7 @@
           pBersih += t.bersih;
           pAdmin += t.admin;
           pPcs += t.qty;
+          if (t.sku && hppMap[t.sku]) pHppTerjual += hppMap[t.sku] * Number(t.qty || 0);
           filteredSalesTxs.push(t);
           if (t.channel && t.channel !== '-') {
             pAdminByPlat[t.channel] = (pAdminByPlat[t.channel] || 0) + t.admin;
@@ -1799,6 +1818,10 @@
       });
 
       document.getElementById('mPeriodPcsTerjual').innerText = pPcs + ' pcs';
+      const elPeriodHpp = document.getElementById('mPeriodHpp');
+      if (elPeriodHpp) elPeriodHpp.innerText = formatRp(pHppTerjual);
+      const elStokHpp = document.getElementById('mStokHpp');
+      if (elStokHpp) elStokHpp.innerText = formatRp(totalHppStok);
       document.getElementById('mTotalAdmin').innerText = formatRp(pAdmin);
 
       let topSku = '', maxQty = 0;
@@ -1914,7 +1937,8 @@
       });
 
       (salesTxs || []).forEach(t => {
-        const ch = (t.channel && t.channel !== '-') ? t.channel : 'Offline Store';
+        const chRaw = (t.channel && t.channel !== '-') ? t.channel : 'Offline';
+        const ch = (chRaw === 'Offline Store') ? 'Offline' : chRaw;
         if (!platStats[ch]) platStats[ch] = { kotor: 0, admin: 0, bersih: 0, pcs: 0 };
         platStats[ch].kotor += Number(t.kotor || 0);
         platStats[ch].admin += Number(t.admin || 0);
@@ -2130,8 +2154,10 @@
 
       const priceKey = 'PRICE_' + sku + '_' + platform;
       const defaultPriceKey = 'PRICE_' + sku + '_Shopee';
-      const unitPrice = globalData.settings[priceKey] !== undefined ? Number(globalData.settings[priceKey]) : (globalData.settings[defaultPriceKey] !== undefined ? Number(globalData.settings[defaultPriceKey]) : 0);
-      const feePercent = (globalData.settings['FEE_' + platform] !== undefined ? Number(globalData.settings['FEE_' + platform]) : 0);
+      const priceFallback = platform === 'Offline' ? globalData.settings['PRICE_' + sku + '_Offline Store'] : undefined;
+      const unitPrice = globalData.settings[priceKey] !== undefined ? Number(globalData.settings[priceKey]) : (priceFallback !== undefined ? Number(priceFallback) : (globalData.settings[defaultPriceKey] !== undefined ? Number(globalData.settings[defaultPriceKey]) : 0));
+      const feeFallback = platform === 'Offline' ? globalData.settings['FEE_Offline Store'] : undefined;
+      const feePercent = (globalData.settings['FEE_' + platform] !== undefined ? Number(globalData.settings['FEE_' + platform]) : (feeFallback !== undefined ? Number(feeFallback) : 0));
 
       const totalPrice = unitPrice * qty;
       const feeAmount = totalPrice * (feePercent / 100);
@@ -2338,8 +2364,10 @@
         const agStok = (globalData.agentStockBySku && globalData.agentStockBySku[p.sku]) || 0;
         const totStok = p.stokGudang + agStok;
         assetVal += totStok * (p.hpp || 0);
-        const hOffline = globalData.settings['PRICE_' + p.sku + '_Offline Store'] || 0;
+        const hOffline = globalData.settings['PRICE_' + p.sku + '_Offline'] ?? globalData.settings['PRICE_' + p.sku + '_Offline Store'] ?? 0;
         const hShopee = globalData.settings['PRICE_' + p.sku + '_Shopee'] || 0;
+        const hTiktok = globalData.settings['PRICE_' + p.sku + '_TikTok Shop'] || 0;
+        const hTokped = globalData.settings['PRICE_' + p.sku + '_Tokopedia'] || 0;
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50';
         const actTd = isSA ? `<td class="p-3 space-x-1"><button onclick="openEditProduct('${p.sku}')" class="px-2 py-1 bg-amber-100 text-amber-800 rounded text-[11px] font-bold">Edit</button><button onclick="deleteProductRow('${p.sku}')" class="px-2 py-1 bg-rose-100 text-rose-700 rounded text-[11px] font-bold">Hapus</button></td>` : '';
@@ -2351,6 +2379,8 @@
           <td class="p-3">${formatRp(p.hpp)}</td>
           <td class="p-3">${formatRp(hOffline)}</td>
           <td class="p-3">${formatRp(hShopee)}</td>
+          <td class="p-3">${formatRp(hTiktok)}</td>
+          <td class="p-3">${formatRp(hTokped)}</td>
           <td class="p-3 font-bold">${totStok} pcs</td>
           ${actTd}
         `;
@@ -2422,7 +2452,8 @@
       });
       ((globalData && globalData.transactions) || []).forEach(t => {
         if (t.jenis !== 'Penjualan Masuk' && t.jenis !== 'Penjualan Agen') return;
-        const ch = (t.channel && t.channel !== '-') ? t.channel : 'Offline Store';
+        const chRaw = (t.channel && t.channel !== '-') ? t.channel : 'Offline';
+        const ch = (chRaw === 'Offline Store') ? 'Offline' : chRaw;
         if (!stats[ch]) stats[ch] = { kotor: 0, admin: 0, bersih: 0, pcs: 0 };
         stats[ch].kotor += Number(t.kotor || 0);
         stats[ch].admin += Number(t.admin || 0);
@@ -2613,7 +2644,7 @@
 
       const containerPrice = document.getElementById('containerVarianPrices');
       containerPrice.innerHTML = '';
-      let allPlatforms = new Set([...dynamicPlatforms, ...Object.keys(globalData.adminByPlatform || {})]);
+      let allPlatforms = new Set([...dynamicPlatforms, ...Object.keys(globalData.adminByPlatform || {}).map(p => p === 'Offline Store' ? 'Offline' : p)]);
       allPlatforms.forEach(p => { if (p.startsWith('Agen:')) allPlatforms.delete(p); });
 
       for (let sku in globalData.stokMap) {
@@ -2626,7 +2657,8 @@
 
         allPlatforms.forEach(p => {
           const key = 'PRICE_' + sku + '_' + p;
-          const val = settings[key] !== undefined ? settings[key] : 0;
+          const fallbackVal = (p === 'Offline') ? settings['PRICE_' + sku + '_Offline Store'] : undefined;
+          const val = settings[key] !== undefined ? settings[key] : (fallbackVal !== undefined ? fallbackVal : 0);
           const item = document.createElement('div');
           item.innerHTML = `<label class="text-[10px] text-slate-500 font-semibold block truncate">${p}</label><input type="number" id="cfgPrice_${sku}_${p}" value="${val}" class="w-full border rounded-lg p-2 text-xs">`;
           gridPrices.appendChild(item);
@@ -2643,15 +2675,21 @@
         merged.forEach(p => {
           const st = platStats[p] || { kotor: 0, admin: 0, bersih: 0, pcs: 0 };
           const pct = st.kotor > 0 ? ((st.admin / st.kotor) * 100).toFixed(2) : '0.00';
+          const feeFallback = (p === 'Offline') ? settings['FEE_Offline Store'] : undefined;
+          const feeVal = settings['FEE_' + p] !== undefined ? settings['FEE_' + p] : (feeFallback !== undefined ? feeFallback : 0);
           const card = document.createElement('div');
-          card.className = 'bg-slate-50 border rounded-lg p-3 text-xs space-y-1';
+          card.className = 'bg-slate-50 border rounded-lg p-3 text-xs space-y-1.5';
           card.innerHTML = `
             <div class="flex justify-between items-center">
               <span class="font-bold text-slate-800">${p}</span>
-              <span class="bg-rose-100 text-rose-700 px-2 py-0.5 rounded font-bold">${pct}%</span>
+              <span class="bg-rose-100 text-rose-700 px-2 py-0.5 rounded font-bold" title="Rata-rata potongan otomatis dari laporan">${pct}% (Laporan)</span>
             </div>
             <div class="flex justify-between text-[11px] text-slate-500"><span>Nominal Potongan:</span><b class="text-rose-600">${formatRp(st.admin)}</b></div>
             <div class="flex justify-between text-[11px] text-slate-500"><span>Omzet Kotor / Bersih:</span><b>${formatRp(st.kotor)} / <span class="text-emerald-600">${formatRp(st.bersih)}</span></b></div>
+            <div class="pt-1.5 border-t border-slate-200 flex items-center justify-between gap-2">
+              <label class="text-[10px] text-slate-600 font-semibold">Potongan Manual (%):</label>
+              <input type="number" step="0.01" min="0" max="100" id="cfgFee_${p}" value="${feeVal}" class="w-20 border rounded px-2 py-1 text-xs text-right font-bold bg-white">
+            </div>
           `;
           detailBox.appendChild(card);
         });
@@ -2674,8 +2712,13 @@
         'TELEGRAM_AUTO_NOTIFY': document.getElementById('cfgTgAuto').checked ? 'true' : 'false'
       };
 
-      let allPlatforms = new Set([...dynamicPlatforms, ...Object.keys(globalData.adminByPlatform || {})]);
+      let allPlatforms = new Set([...dynamicPlatforms, ...Object.keys(globalData.adminByPlatform || {}).map(p => p === 'Offline Store' ? 'Offline' : p)]);
       allPlatforms.forEach(p => { if (p.startsWith('Agen:')) allPlatforms.delete(p); });
+
+      allPlatforms.forEach(p => {
+        const feeInp = document.getElementById(`cfgFee_${p}`);
+        if (feeInp) payload[`FEE_${p}`] = feeInp.value;
+      });
 
       for (let sku in globalData.stokMap) {
         allPlatforms.forEach(p => {
@@ -2741,7 +2784,7 @@
         usersListCache.forEach(u => {
           const tr = document.createElement('tr');
           const grpBadge = u.canCreateGroup ? '<span class="ml-1 bg-emerald-100 text-emerald-700 text-[9px] px-1 rounded font-bold">+Grup</span>' : '';
-          const actTd = isSA ? `<td class="p-2 space-x-1"><button type="button" onclick="editUserRow('${u.username}')" class="px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded text-[10px] font-bold">Edit</button><button type="button" onclick="deleteUserRow('${u.username}')" class="px-1.5 py-0.5 bg-rose-100 text-rose-700 rounded text-[10px] font-bold">Hapus</button></td>` : '';
+          const actTd = isSA ? `<td class="p-2"><div class="flex items-center gap-1 whitespace-nowrap"><button type="button" onclick="editUserRow('${u.username}')" class="px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded text-[10px] font-bold">Edit</button><button type="button" onclick="deleteUserRow('${u.username}')" class="px-1.5 py-0.5 bg-rose-100 text-rose-700 rounded text-[10px] font-bold">Hapus</button></div></td>` : '';
           tr.innerHTML = `<td class="p-2 font-mono font-bold text-indigo-700">${u.kodeUser}</td><td class="p-2 font-semibold">${u.namaAsli}</td><td class="p-2">${u.username}</td><td class="p-2">${u.role}${grpBadge}</td>${actTd}`;
           tbody.appendChild(tr);
         });
@@ -3552,7 +3595,8 @@
 
     function buildImportPreview(jsonRows) {
       const platform = document.getElementById('impPlatform').value;
-      const feePct = (globalData && globalData.settings['FEE_' + platform] !== undefined) ? Number(globalData.settings['FEE_' + platform]) : 0;
+      const feeFallback = (platform === 'Offline' && globalData && globalData.settings['FEE_Offline Store'] !== undefined) ? Number(globalData.settings['FEE_Offline Store']) : 0;
+      const feePct = (globalData && globalData.settings['FEE_' + platform] !== undefined) ? Number(globalData.settings['FEE_' + platform]) : feeFallback;
       const existingKets = new Set((globalData && globalData.transactions || []).map(t => String(t.ket || '')));
 
       parsedImportRows = [];

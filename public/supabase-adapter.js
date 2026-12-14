@@ -126,7 +126,7 @@
       FEE_Shopee: 8,
       'FEE_TikTok Shop': 6.5,
       FEE_Tokopedia: 6,
-      'FEE_Offline Store': 0,
+      'FEE_Offline': 0,
       APP_LOGO_URL: '',
       TELEGRAM_BOT_TOKEN: '',
       TELEGRAM_CHAT_ID: '',
@@ -461,14 +461,16 @@
       };
 
       if (jenisAksi === 'Penjualan Masuk') {
-        const unitPrice = Number(settings[`PRICE_${sku}_${platform}`] ?? settings[`PRICE_${sku}_Shopee`] ?? 0);
+        const priceFallback = platform === 'Offline' ? settings[`PRICE_${sku}_Offline Store`] : undefined;
+        const unitPrice = Number(settings[`PRICE_${sku}_${platform}`] ?? priceFallback ?? settings[`PRICE_${sku}_Shopee`] ?? 0);
         kotor = unitPrice * qty;
-        const feePct = (Number(settings[`FEE_${platform}`]) || 0) / 100;
+        const feeFallback = platform === 'Offline' ? settings['FEE_Offline Store'] : undefined;
+        const feePct = (Number(settings[`FEE_${platform}`] ?? feeFallback) || 0) / 100;
         admin = kotor * feePct;
         bersih = kotor - admin;
         await sb.from('products').update({ stok_gudang: currentGudang - qty }).eq('sku', sku);
       } else if (jenisAksi === 'Penjualan Agen') {
-        const unitPrice = Number(settings[`PRICE_${sku}_Offline Store`] ?? 0);
+        const unitPrice = Number(settings[`PRICE_${sku}_Offline`] ?? settings[`PRICE_${sku}_Offline Store`] ?? 0);
         kotor = Number(data.nominal) > 0 ? Number(data.nominal) : (unitPrice * qty);
         bersih = kotor;
         platform = 'Agen: ' + agentName;
